@@ -107,7 +107,12 @@ def boost(value):
         not its own canonical form.
       - diacritics go BEFORE the lowering: "ÁGUA" must become "agua", not "Agua".
     """
-    value = _strip_diacritics(unicodedata.normalize("NFC", _text("boost", value)))
+    return _typed_words("boost", value)
+
+
+def _typed_words(field, value):
+    """The boost rule, shared with ctx(); `field` names the input in errors."""
+    value = _strip_diacritics(unicodedata.normalize("NFC", _text(field, value)))
     words, current = [], []
     for ch in value:
         if ch in WHITESPACE:
@@ -118,7 +123,37 @@ def boost(value):
             current.append(ch)
     if current:
         words.append("".join(current))
-    return _check("boost", _ascii_lower(" ".join(words)))
+    return _check(field, _ascii_lower(" ".join(words)))
+
+
+def ctx(value):
+    """
+    Typed form of a container context (ADR-0014 §2.1): exactly the boost rule,
+    because a ctx meets the same phone keyboards. Errors name "ctx".
+    """
+    return _typed_words("ctx", value)
+
+
+def check_ctx(ctx_value, master_value, boost_value):
+    """
+    The canonical ctx, refused when it equals the boost or the master password
+    once both are put through the same rule (ADR-0014 §2.1). A ctx that is a
+    respelling of a derivation secret isolates nothing. Every front end calls
+    this before using a ctx; none has a check of its own.
+
+    master and boost must be valid inputs of their own; a master that has no
+    form under the boost rule (only whitespace, say) cannot equal a ctx.
+    """
+    ctx_c = ctx(ctx_value)
+    master(master_value)
+    others = [boost(boost_value)]
+    try:
+        others.append(_typed_words("ctx", master_value))
+    except CanonicalError:
+        pass
+    if ctx_c in others:
+        raise CanonicalError("ctx must differ from the master password and from the boost")
+    return ctx_c
 
 
 def user_id(value):

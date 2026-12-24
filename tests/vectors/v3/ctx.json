@@ -1,0 +1,489 @@
+{
+ "format_version": 1,
+ "spec": "ADR-0014 §2.1",
+ "alg": "passweird-v3/argon2id-v19-m262144-t3-p4/hkdf-sha512",
+ "construction": [
+  "PRK_sel  = PRK[kind] of ADR-0009 §3 (fixed_k0_hex, and fixed_keyfile_hex for 'keyfile')",
+  "S_ctx    = OKM(PRK_sel, \"ctx-salt\", 32): site and login empty, counter 0, extra empty",
+  "X        = Argon2id(password=LP(ctx), salt=S_ctx), the parameters of K0, 64-byte tag",
+  "C        = SHA-512(LP(ALG) || LP(\"ctx\") || LP(X))",
+  "PRK_site = HMAC-SHA512(key=C, message=PRK_sel), i.e. HKDF-Extract(salt=C, IKM=PRK_sel)",
+  "Site purposes read PRK_site; fingerprint, journal-recovery and keyfile-wrap keep PRK[\"none\"]."
+ ],
+ "argon2": {
+  "type": "argon2id",
+  "version": 19,
+  "time_cost": 3,
+  "memory_kib": 262144,
+  "parallelism": 4,
+  "tag_bytes": 64
+ },
+ "fixed_k0_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+ "fixed_keyfile_hex": "6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283",
+ "stretch": [
+  {
+   "label": "over-prk-none",
+   "prk_sel": "none",
+   "prk_sel_hex": "2cf50f2ed175008d896502ec61e0b6b39aa8a36e605a61bb6e7ab2278bb439e79868f77ed3345ea6fa7faf1677390975d88965bc00cba361073afab229750df5",
+   "ctx_typed": "  Lanterna Veludo   Cofre Girassol ",
+   "ctx_canonical": "lanterna veludo cofre girassol",
+   "ctx_salt_info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d73686135313200086374782d73616c7400000000000000000000",
+   "s_ctx_hex": "7c922753cd2d78c6c27a0225dadcf9cc70a3365df3f66d776fe60d7037a8d424",
+   "argon2_password_hex": "001e6c616e7465726e612076656c75646f20636f667265206769726173736f6c",
+   "x_hex": "d876354e1acc7d6f16a8ff50aaa12a645c4267312619bd51faf312546a5c80cfb3f00363fd2eadbd1394cca2e9c8464114c65a494b2b432af2fccf53009909c0",
+   "c_hex": "fe8bb97b01387f8c9aaade940e98119afd8ad78639ea708467fba93467078c97b65955ee673a51925a2b72556f9cac4e87a15673156fa1fe5ed905c9b4b10c4b",
+   "prk_site_hex": "1c442b7e012c6da70dff8f49330ecb5afc69b0fb5daeeda54c4e1c90974c0379bf8dbc6d6d335a32ca95fe102a5456ada405f647c64421d78bd39106e1f99472",
+   "ctx_fingerprint": "femi-bola",
+   "password_github": "EL9v7f8l5banGU&jQv"
+  },
+  {
+   "label": "over-prk-keyfile",
+   "prk_sel": "keyfile",
+   "prk_sel_hex": "a280db3e1437ebcad416bbcafc82f17d9fa5766f2f4ac877e87c94f1f3eb5b5a00e76830111e44d0311f03571a64d8459e40a77f1f7fe0bc71d9147b530a90fe",
+   "ctx_typed": "Água\tPão Maçã CORAÇÃO",
+   "ctx_canonical": "agua pao maca coracao",
+   "ctx_salt_info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d73686135313200086374782d73616c7400000000000000000000",
+   "s_ctx_hex": "6fcde6f060e5646a5c93f475be9405f1d1608e59590e509e3fa55048e0987fb2",
+   "argon2_password_hex": "0015616775612070616f206d61636120636f726163616f",
+   "x_hex": "c3ac03b093029fed55a963b3a44b43623beadd1eb77c7b3127aa3260431ed7f7a81ea32f74d29e8c0cbab5f4447aa2dec410f396698acdb63451cc1df8153e3d",
+   "c_hex": "ae2cda3736c52112d0471ccfe178c23d5c7df2be8e7ceb61c2c021e7dcdc24ac740638490055d05374c4eb6908eaa62b9af2bab6a81052fa6f67d8eda2493817",
+   "prk_site_hex": "e88b38e9fc6772a04c7bae2ddf1c2a82edd7a61b268af6364491f7531d117d45aa6f8c0de0f527ec34bf5e71fb25906cc945e6f1c65d2b35be12ebc210851c8b",
+   "ctx_fingerprint": "dafe-jeve",
+   "password_github": "0H-Y-7sYve$oToFKHB"
+  }
+ ],
+ "fixed_x_hex": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
+ "from_fixed_x": [
+  {
+   "prk_sel": "none",
+   "c_hex": "e2390d0d18975e56e72e9c2d1da959b8591fea5fd73f845b4b032586ec530072ced39f48c825c44e1ae6f04d4d265b223aee05c581e968a67ffef23f58ae1368",
+   "prk_site_hex": "f54c3b0f01e41f754f6f8d61ee221fb3d8e2942d6b6633c824eac46ecf8edbf26eaca711403fc1383035eeb417d9cfd91dcb39443e45b34419ea0c148a6b482b"
+  },
+  {
+   "prk_sel": "keyfile",
+   "c_hex": "e2390d0d18975e56e72e9c2d1da959b8591fea5fd73f845b4b032586ec530072ced39f48c825c44e1ae6f04d4d265b223aee05c581e968a67ffef23f58ae1368",
+   "prk_site_hex": "333ca34b2b8c2d26b39a6ffd6a55eb3f9d443e252519fe65bffae5c485fa8ae18d6e3e659f551dbbbea33d94b030cf256d691eb626f038eb1790715f7ef46ccb"
+  }
+ ],
+ "site_purposes": {
+  "note": "Over PRK_site from fixed_x_hex: 'none' is a ctx alone, 'keyfile' a keyfile and a ctx.",
+  "none": [
+   {
+    "purpose": "totp",
+    "length": 20,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d7368613531320004746f7470000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "9ff2c3813c590e7416e1b24f40567ec82a8ff0f0"
+   },
+   {
+    "purpose": "ssh-ed25519",
+    "length": 32,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000b7373682d65643235353139000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "2f3c62f23ad6f97a3e167fa891756a2259fccc357255ef2f8079042471515686"
+   },
+   {
+    "purpose": "ssh-checkint",
+    "length": 4,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000c7373682d636865636b696e74000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "bf54d294"
+   },
+   {
+    "purpose": "tls-ed25519",
+    "length": 32,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000b746c732d65643235353139000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "7155d80cfecb3a579fc2e1710f6cbaa07725d62b807fb750e68db20ecacfc724"
+   },
+   {
+    "purpose": "tls-serial",
+    "length": 19,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000a746c732d73657269616c000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "a5995856ee542cf65a0b6e0142e70b7b0b620f"
+   },
+   {
+    "purpose": "tls-rsa-p",
+    "length": 128,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "080000000000",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d7368613531320009746c732d7273612d70000b6578616d706c652e6f7267000666756c616e6f000000030006080000000000",
+    "expected_hex": "a35b2e9e46654c96694b256437700eea1d9c02e53ee52c6516821444f13dc99f07997a6ef1558a14e95c7692c219722fac341f24c20ffca0c2e4bc658302b53dc0ac5480ea9d3e54d80fb378b75a237173813018caeba47e07d3e629d1b14113da6b68da54f4575282d7074b3e14cd97ace7eed7911c242992339e252dfddc67"
+   },
+   {
+    "purpose": "tls-rsa-q",
+    "length": 128,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "080000000000",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d7368613531320009746c732d7273612d71000b6578616d706c652e6f7267000666756c616e6f000000030006080000000000",
+    "expected_hex": "e8af66928fb34b0d03360aa273f4601c28abc9df8dd82baabe69ec15b11fa1af243da71e8f49677b5c788e0e51234e74e9cdb80e7c7a35582e16a3fde5ee303d5194dd781a3889239ae4c9b836531cfc4d5023f2d4f18600f2463e758b1278b7f3a80c82430ad0ab358524e19ccd7911897f321fac37b151ef5a0b1e78900452"
+   },
+   {
+    "purpose": "pgp-ed25519",
+    "length": 32,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000b7067702d65643235353139000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "817d2dc244d51edbd28982a872204b0a25192e2bc4ae9d9a196d4a7cbe47a6fb"
+   },
+   {
+    "purpose": "pgp-ctime",
+    "length": 4,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d73686135313200097067702d6374696d65000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "1c221e72"
+   },
+   {
+    "purpose": "password",
+    "length": 64,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "120f01",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000870617373776f7264000b6578616d706c652e6f7267000666756c616e6f000000030003120f01",
+    "expected_hex": "f039dfaa40aa2deac3bad4911aa50cabe002d40f39505ddb45ace668d9c5672f4633ce3c68fcba758f0518b998166de45ed3cd8cda059096077f0a72b41bdcd2"
+   }
+  ],
+  "keyfile": [
+   {
+    "purpose": "totp",
+    "length": 20,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d7368613531320004746f7470000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "bfc5a4c765df2d3b6f0437ec8e06d595b2c80f4c"
+   },
+   {
+    "purpose": "ssh-ed25519",
+    "length": 32,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000b7373682d65643235353139000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "6bd05d7e9abe3f815a918fffc7b79c8197b2e3ecbae8b58029fc9802c18c8f81"
+   },
+   {
+    "purpose": "ssh-checkint",
+    "length": 4,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000c7373682d636865636b696e74000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "89789dd9"
+   },
+   {
+    "purpose": "tls-ed25519",
+    "length": 32,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000b746c732d65643235353139000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "7e9837747dff6932fa6473abbbca41064d9fd85cd7d171d8d97aa77df81fb37d"
+   },
+   {
+    "purpose": "tls-serial",
+    "length": 19,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000a746c732d73657269616c000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "ba5c45fc51a3b640a1e16c00778b16d253e0b5"
+   },
+   {
+    "purpose": "tls-rsa-p",
+    "length": 128,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "080000000000",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d7368613531320009746c732d7273612d70000b6578616d706c652e6f7267000666756c616e6f000000030006080000000000",
+    "expected_hex": "2790c402488291585b23a262551645bf1c1eca538e5cf4164e1a5d098c24a4e412c4a6ebe237f17eb50a0f0d6aa96012072ab67389627dc213f3fc4aba19d5f9e94848aaf1a2888cadc22c5ef4180d9a46a64c0065a5e57c066423b011469ed739b4d693b3765fa1983ccfe005caef89fc280946d4a9f9a037d92a76fe6be9ae"
+   },
+   {
+    "purpose": "tls-rsa-q",
+    "length": 128,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "080000000000",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d7368613531320009746c732d7273612d71000b6578616d706c652e6f7267000666756c616e6f000000030006080000000000",
+    "expected_hex": "912666a3fc3a1c7c5c62cfa65ccc529ba2670da80d23b4a0f7d0eeb5bbfcc3f174c08ea2717a99c5863f8576a5d188361bba23728d79517a5487817a7c2e41162d894bf3b14309fb2837484399a6ef6be9a7683835672c91aec1f32e0fff11c81445605a2e03a961492d71ee96e382e0ed305ba4518b6a2e24ff939293dcbf45"
+   },
+   {
+    "purpose": "pgp-ed25519",
+    "length": 32,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000b7067702d65643235353139000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "7f56701e5ca0438d9a2f26ff29dbe81c06065eb51c9f5c08691ce41e5ff3505c"
+   },
+   {
+    "purpose": "pgp-ctime",
+    "length": 4,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d73686135313200097067702d6374696d65000b6578616d706c652e6f7267000666756c616e6f000000030000",
+    "expected_hex": "c6766745"
+   },
+   {
+    "purpose": "password",
+    "length": 64,
+    "site": "example.org",
+    "login": "fulano",
+    "counter": 3,
+    "extra_hex": "120f01",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000870617373776f7264000b6578616d706c652e6f7267000666756c616e6f000000030003120f01",
+    "expected_hex": "f19c21bd84fab9e23c7de1e80b3da46d231efec46a49be0fdb05e2f5d89917e654b912a142e221727824754bf72996ce383ffd38dd8396b122c08c82f87da454"
+   }
+  ]
+ },
+ "passwords": [
+  {
+   "label": "ctx",
+   "site": "github.com",
+   "login": "",
+   "counter": 1,
+   "length": 18,
+   "classes": 15,
+   "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000870617373776f7264000a6769746875622e636f6d0000000000010003120f01",
+   "stream_first_64_hex": "0ecbabe33e9484d3c681033a82eef4f70d2ab9027cea79812f6535b4e79bc430305ee3ae71f90817f5be2484a6941844045c1ac858d4a1356aff76ad3bd031b5",
+   "stream_sha256": "d3fa06272e31f11e3a0f5969d07e125623065c0d78150b881d48e3b69a761cb5",
+   "byte_rejections": 3,
+   "candidate_rejections": 0,
+   "stream_bytes_used": 21,
+   "expected_password": "oXr+!)35S0d61nQFcV",
+   "prk_sel": "none"
+  },
+  {
+   "label": "keyfile-and-ctx",
+   "site": "github.com",
+   "login": "",
+   "counter": 1,
+   "length": 18,
+   "classes": 15,
+   "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000870617373776f7264000a6769746875622e636f6d0000000000010003120f01",
+   "stream_first_64_hex": "5cbc830ea000ad310a3ad8e7a3b50e38805c2e25a2653307b9cb94806c3d1c9e27f022aecf4858b7d41ec5e881443ab1d1395f1889cec010e8722436691a739c",
+   "stream_sha256": "62ccb726caf088c0d75bb3971b122969623ddf6177ffac3c13a225617ae76e76",
+   "byte_rejections": 1,
+   "candidate_rejections": 0,
+   "stream_bytes_used": 19,
+   "expected_password": "pI2ogatXk6!jBo4ZpU",
+   "prk_sel": "keyfile"
+  },
+  {
+   "label": "ctx-with-login",
+   "site": "github.com",
+   "login": "fulano",
+   "counter": 2,
+   "length": 18,
+   "classes": 15,
+   "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000870617373776f7264000a6769746875622e636f6d000666756c616e6f000000020003120f01",
+   "stream_first_64_hex": "082585d52557d0da191fa483b0bde22e7b8ef1b92621af7f6622bb9d2abe86d9e2e37050540647c82e39f59a5776931ad66cfdaa51b53672266a8be95ae55766",
+   "stream_sha256": "de37c8293855749bb040de845d2469faaedcb3cdf0a9abcffb03b4717f18688d",
+   "byte_rejections": 0,
+   "candidate_rejections": 0,
+   "stream_bytes_used": 18,
+   "expected_password": "iL47Lk2#zFk2wJ_UU$",
+   "prk_sel": "none"
+  }
+ ],
+ "local_purposes": {
+  "note": "Unchanged by a ctx: always over PRK[\"none\"], equal to the cases of derivation.json.",
+  "cases": [
+   {
+    "purpose": "fingerprint",
+    "length": 3,
+    "site": "",
+    "login": "",
+    "counter": 0,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000b66696e6765727072696e7400000000000000000000",
+    "expected_hex": "a505f2"
+   },
+   {
+    "purpose": "journal-recovery",
+    "length": 32,
+    "site": "",
+    "login": "",
+    "counter": 0,
+    "extra_hex": "000102030405060708090a0b0c0d0e0f",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d73686135313200106a6f75726e616c2d7265636f7665727900000000000000000010000102030405060708090a0b0c0d0e0f",
+    "expected_hex": "acf47818dbc8f1ce4820d59ce8ee1cc7ad6ef85c10dad0771fd6a8d055cedf72"
+   },
+   {
+    "purpose": "keyfile-wrap",
+    "length": 32,
+    "site": "",
+    "login": "",
+    "counter": 0,
+    "extra_hex": "",
+    "info_hex": "00337061737377656972642d76332f6172676f6e3269642d7631392d6d3236323134342d74332d70342f686b64662d736861353132000c6b657966696c652d7772617000000000000000000000",
+    "expected_hex": "7b30495f62756e7d83b739dfb2c05ead343643f2dbfd4709db8276aee0e58755"
+   }
+  ]
+ },
+ "fingerprints": {
+  "root": "peha-josi",
+  "keyfile": "nage-leha",
+  "ctx_without_keyfile": "jaza-dezi",
+  "ctx_with_keyfile": "temi-pegi"
+ },
+ "typed_form": [
+  {
+   "field": "ctx",
+   "input": "lanterna veludo cofre girassol",
+   "expected": "lanterna veludo cofre girassol"
+  },
+  {
+   "field": "ctx",
+   "input": "  Lanterna  Veludo\tCofre　Girassol  ",
+   "note": "trim, collapse, ASCII lowering",
+   "expected": "lanterna veludo cofre girassol"
+  },
+  {
+   "field": "ctx",
+   "input": "ÁGUA pão maçã",
+   "note": "diacritics removed before lowering",
+   "expected": "agua pao maca"
+  },
+  {
+   "field": "ctx",
+   "input": "a ́ b",
+   "note": "a lone mark between spaces",
+   "expected": "a b"
+  },
+  {
+   "field": "ctx",
+   "input": "ørsted ß",
+   "note": "no decomposition: kept",
+   "expected": "ørsted ß"
+  },
+  {
+   "field": "ctx",
+   "input": "",
+   "reject": true
+  },
+  {
+   "field": "ctx",
+   "input": " \t ",
+   "reject": true
+  },
+  {
+   "field": "ctx",
+   "input": "nul\u0000byte",
+   "note": "C0 control",
+   "reject": true
+  },
+  {
+   "field": "ctx",
+   "input_repeat": [
+    "x",
+    65535
+   ],
+   "note": "exactly the LP limit",
+   "expected_same_as_input": true
+  },
+  {
+   "field": "ctx",
+   "input_repeat": [
+    "x",
+    65536
+   ],
+   "note": "one byte over the LP limit",
+   "reject": true
+  }
+ ],
+ "check": [
+  {
+   "ctx": "lanterna veludo cofre girassol",
+   "master": "Minha Senha Mestra",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "distinct",
+   "expected": "lanterna veludo cofre girassol"
+  },
+  {
+   "ctx": "Cavalo  Bateria Grampo Correto Girassol",
+   "master": "Minha Senha Mestra",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "the boost respelled",
+   "reject": true
+  },
+  {
+   "ctx": "cavalo bateria grampo correto girassol",
+   "master": "Minha Senha Mestra",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "the boost itself",
+   "reject": true
+  },
+  {
+   "ctx": "minha senha mestra",
+   "master": "Minha Senha Mestra",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "the master under the boost rule",
+   "reject": true
+  },
+  {
+   "ctx": "Minha  Senha Mestrá",
+   "master": "Minha Senha Mestra",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "the master respelled",
+   "reject": true
+  },
+  {
+   "ctx": "minha senha",
+   "master": "Minha Senha Mestra",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "a prefix of the master is distinct",
+   "expected": "minha senha"
+  },
+  {
+   "ctx": "lanterna",
+   "master": "   ",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "a master with no form under the rule cannot match",
+   "expected": "lanterna"
+  },
+  {
+   "ctx": "",
+   "master": "Minha Senha Mestra",
+   "boost": "cavalo bateria grampo correto girassol",
+   "note": "an empty ctx is rejected before the comparison",
+   "reject": true
+  }
+ ]
+}

@@ -32,6 +32,7 @@ def _canon_case(field, value, note=None, **extra):
         "master": canon.master, "access_password": canon.access_password,
         "boost": canon.boost, "user_id": canon.user_id, "login": canon.login,
         "site": canon.site, "counter": canon.counter, "classes": canon.classes,
+        "ctx": canon.ctx,
     }
     repeat = extra.pop("repeat", None)
     if repeat:
@@ -333,6 +334,169 @@ def build_derivation():
     }
 
 
+# --- ADR-0014 §2.1: optional context per container ---------------------------
+
+# Two full-cost Argon2id cases for the ctx, over the fixed PRKs of
+# derivation.json; everything else starts from a given X, so a port pays
+# 256 MiB twice and not once per case.
+CTX_STRETCH_INPUTS = [
+    ("over-prk-none", "none", "  Lanterna Veludo   Cofre Girassol "),
+    ("over-prk-keyfile", "keyfile", "Água\tPão Maçã CORAÇÃO"),
+]
+FIXED_X = bytes(range(0x80, 0xC0))
+
+# Every site purpose of ADR-0009 §4 with the lengths derivation.json uses.
+CTX_SITE = dict(site="example.org", login="fulano", counter=3)
+CTX_SITE_PURPOSES = [
+    ("totp", 20, CTX_SITE),
+    ("ssh-ed25519", 32, CTX_SITE),
+    ("ssh-checkint", 4, CTX_SITE),
+    ("tls-ed25519", 32, CTX_SITE),
+    ("tls-serial", 19, CTX_SITE),
+    ("tls-rsa-p", 128, dict(CTX_SITE, extra=derive.rsa_extra(2048, 0))),
+    ("tls-rsa-q", 128, dict(CTX_SITE, extra=derive.rsa_extra(2048, 0))),
+    ("pgp-ed25519", 32, CTX_SITE),
+    ("pgp-ctime", 4, CTX_SITE),
+    ("password", 64, dict(CTX_SITE, extra=derive.password_extra(18, 15))),
+]
+CTX_LOCAL_PURPOSES = [
+    ("fingerprint", 3, {}),
+    ("journal-recovery", 32, dict(extra=bytes(range(16)))),
+    ("keyfile-wrap", 32, {}),
+]
+
+CTX_MASTER = "Minha Senha Mestra"
+CTX_BOOST = "cavalo bateria grampo correto girassol"
+
+
+def _ctx_prks():
+    return {
+        "none": derive.extract(FIXED_K0),
+        "keyfile": derive.extract(FIXED_K0, derive.FACTOR_KEYFILE, FIXED_KEYFILE),
+    }
+
+
+def _ctx_stretch_case(label, prk_name, typed):
+    prk_sel = _ctx_prks()[prk_name]
+    ctx = canon.ctx(typed)
+    s_ctx = derive.ctx_salt(prk_sel)
+    x = derive.stretch_ctx(ctx, s_ctx)
+    c = derive.ctx_tag(x)
+    prk_site = derive.extract_ctx(prk_sel, x)
+    assert prk_site == derive.site_prk(prk_sel, ctx)
+    return {
+        "label": label, "prk_sel": prk_name,
+        "prk_sel_hex": bytes(prk_sel).hex(),
+        "ctx_typed": typed, "ctx_canonical": ctx,
+        "ctx_salt_info_hex": derive.info("ctx-salt").hex(),
+        "s_ctx_hex": s_ctx.hex(),
+        "argon2_password_hex": derive.stretch_ctx_input(ctx).hex(),
+        "x_hex": bytes(x).hex(),
+        "c_hex": c.hex(),
+        "prk_site_hex": bytes(prk_site).hex(),
+        "ctx_fingerprint": derive.fingerprint(prk_site),
+        "password_github": derive.password(prk_site, "github.com"),
+    }
+
+
+def _okm_case(prk, purpose, length, kwargs):
+    return {
+        "purpose": purpose, "length": length,
+        "site": kwargs.get("site", ""), "login": kwargs.get("login", ""),
+        "counter": kwargs.get("counter", 0), "extra_hex": kwargs.get("extra", b"").hex(),
+        "info_hex": derive.info(purpose, **kwargs).hex(),
+        "expected_hex": derive.okm(prk, purpose, length, **kwargs).hex(),
+    }
+
+
+def _ctx_check_case(ctx, master, boost, note=None):
+    case = {"ctx": ctx, "master": master, "boost": boost}
+    if note:
+        case["note"] = note
+    try:
+        case["expected"] = canon.check_ctx(ctx, master, boost)
+    except canon.CanonicalError:
+        case["reject"] = True
+    return case
+
+
+def build_ctx():
+    prks = _ctx_prks()
+    site = {name: derive.extract_ctx(prk, FIXED_X) for name, prk in prks.items()}
+    c = _canon_case
+    k = _ctx_check_case
+    return {
+        "format_version": FORMAT_VERSION,
+        "spec": "ADR-0014 §2.1",
+        "alg": derive.ALG,
+        "construction": [
+            "PRK_sel  = PRK[kind] of ADR-0009 §3 (fixed_k0_hex, and fixed_keyfile_hex for 'keyfile')",
+            "S_ctx    = OKM(PRK_sel, \"ctx-salt\", 32): site and login empty, counter 0, extra empty",
+            "X        = Argon2id(password=LP(ctx), salt=S_ctx), the parameters of K0, 64-byte tag",
+            "C        = SHA-512(LP(ALG) || LP(\"ctx\") || LP(X))",
+            "PRK_site = HMAC-SHA512(key=C, message=PRK_sel), i.e. HKDF-Extract(salt=C, IKM=PRK_sel)",
+            "Site purposes read PRK_site; fingerprint, journal-recovery and keyfile-wrap keep PRK[\"none\"].",
+        ],
+        "argon2": {
+            "type": "argon2id", "version": derive.ARGON2_VERSION,
+            "time_cost": derive.ARGON2_TIME_COST, "memory_kib": derive.ARGON2_MEMORY_KIB,
+            "parallelism": derive.ARGON2_PARALLELISM, "tag_bytes": derive.K0_BYTES,
+        },
+        "fixed_k0_hex": FIXED_K0.hex(),
+        "fixed_keyfile_hex": FIXED_KEYFILE.hex(),
+        "stretch": [_ctx_stretch_case(*args) for args in CTX_STRETCH_INPUTS],
+        "fixed_x_hex": FIXED_X.hex(),
+        "from_fixed_x": [
+            {"prk_sel": name, "c_hex": derive.ctx_tag(FIXED_X).hex(),
+             "prk_site_hex": bytes(site[name]).hex()}
+            for name in ("none", "keyfile")
+        ],
+        "site_purposes": {
+            "note": "Over PRK_site from fixed_x_hex: 'none' is a ctx alone, 'keyfile' a keyfile and a ctx.",
+            "none": [_okm_case(site["none"], *p) for p in CTX_SITE_PURPOSES],
+            "keyfile": [_okm_case(site["keyfile"], *p) for p in CTX_SITE_PURPOSES],
+        },
+        "passwords": [
+            dict(_password_case(site["none"], "ctx", "github.com"), prk_sel="none"),
+            dict(_password_case(site["keyfile"], "keyfile-and-ctx", "github.com"), prk_sel="keyfile"),
+            dict(_password_case(site["none"], "ctx-with-login", "github.com", login="fulano", counter=2),
+                 prk_sel="none"),
+        ],
+        "local_purposes": {
+            "note": "Unchanged by a ctx: always over PRK[\"none\"], equal to the cases of derivation.json.",
+            "cases": [_okm_case(prks["none"], *p) for p in CTX_LOCAL_PURPOSES],
+        },
+        "fingerprints": {
+            "root": derive.fingerprint(prks["none"]),
+            "keyfile": derive.fingerprint(prks["keyfile"]),
+            "ctx_without_keyfile": derive.fingerprint(site["none"]),
+            "ctx_with_keyfile": derive.fingerprint(site["keyfile"]),
+        },
+        "typed_form": [
+            c("ctx", "lanterna veludo cofre girassol"),
+            c("ctx", "  Lanterna  Veludo\tCofre\u3000Girassol  ", "trim, collapse, ASCII lowering"),
+            c("ctx", "ÁGUA pão maçã", "diacritics removed before lowering"),
+            c("ctx", "a \u0301 b", "a lone mark between spaces"),
+            c("ctx", "ørsted ß", "no decomposition: kept"),
+            c("ctx", ""),
+            c("ctx", " \t "),
+            c("ctx", "nul\u0000byte", "C0 control"),
+            c("ctx", "x", "exactly the LP limit", repeat=65535),
+            c("ctx", "x", "one byte over the LP limit", repeat=65536),
+        ],
+        "check": [
+            k("lanterna veludo cofre girassol", CTX_MASTER, CTX_BOOST, "distinct"),
+            k("Cavalo  Bateria Grampo Correto Girassol", CTX_MASTER, CTX_BOOST, "the boost respelled"),
+            k(CTX_BOOST, CTX_MASTER, CTX_BOOST, "the boost itself"),
+            k("minha senha mestra", CTX_MASTER, CTX_BOOST, "the master under the boost rule"),
+            k("Minha  Senha Mestrá", CTX_MASTER, CTX_BOOST, "the master respelled"),
+            k("minha senha", CTX_MASTER, CTX_BOOST, "a prefix of the master is distinct"),
+            k("lanterna", "   ", CTX_BOOST, "a master with no form under the rule cannot match"),
+            k("", CTX_MASTER, CTX_BOOST, "an empty ctx is rejected before the comparison"),
+        ],
+    }
+
+
 # --- §6-§7: key hierarchy, streams and merge ---------------------------------
 
 DEV_A, DEV_B, DEV_C = "aa" * 16, "bb" * 16, "cc" * 16
@@ -506,6 +670,7 @@ BUILDERS = {
     "canonical.json": build_canonical,
     "derivation.json": build_derivation,
     "journal.json": build_journal,
+    "ctx.json": build_ctx,
 }
 
 

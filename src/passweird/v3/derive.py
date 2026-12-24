@@ -140,6 +140,80 @@ def extract(k0, kind=FACTOR_NONE, factor_bytes=b""):
     return bytearray(hkdf_extract(factor_tag(kind, factor_bytes), k0))
 
 
+# --- ADR-0014 §2.1: optional context per container ---------------------------
+#
+#   S_ctx    = OKM(PRK_sel, "ctx-salt", 32)
+#   X        = Argon2id(LP(ctx), S_ctx), the parameters of K0
+#   C        = SHA-512(LP(ALG) || LP("ctx") || LP(X))
+#   PRK_site = HKDF-Extract(salt=C, IKM=PRK_sel)
+#
+# PRK_sel is the PRK of the factor in use (§3), so a keyfile comes first and a
+# ctx second. Only site purposes read PRK_site; local purposes keep PRK["none"].
+
+CTX_SALT_BYTES = 32
+
+
+def ctx_salt(prk_sel):
+    """S_ctx: a new purpose, site and login empty, counter 0."""
+    return okm(prk_sel, "ctx-salt", CTX_SALT_BYTES)
+
+
+def stretch_ctx_input(ctx):
+    return lp(ctx)
+
+
+def stretch_ctx(ctx, s_ctx):
+    """
+    X = Argon2id over the canonical ctx, salted by the root: a memorised ctx
+    costs a full Argon2id per guess even to someone who holds the root.
+    Returns a bytearray so the caller can zero it.
+    """
+    from argon2.low_level import Type, hash_secret_raw
+
+    if not ctx:
+        raise DerivationError("ctx must not be empty")
+    x = hash_secret_raw(
+        secret=stretch_ctx_input(ctx),
+        salt=bytes(s_ctx),
+        time_cost=ARGON2_TIME_COST,
+        memory_cost=ARGON2_MEMORY_KIB,
+        parallelism=ARGON2_PARALLELISM,
+        hash_len=K0_BYTES,
+        type=Type.ID,
+        version=ARGON2_VERSION,
+    )
+    return bytearray(x)
+
+
+def ctx_tag(x):
+    """C = SHA-512(LP(ALG) || LP("ctx") || LP(X))."""
+    if len(x) != K0_BYTES:
+        raise DerivationError("X has the wrong length")
+    return hashlib.sha512(lp(ALG) + lp("ctx") + lp(bytes(x))).digest()
+
+
+def extract_ctx(prk_sel, x):
+    """PRK_site = HKDF-Extract(salt=C, IKM=PRK_sel)."""
+    if len(prk_sel) != HASH_LEN:
+        raise DerivationError("PRK has the wrong length")
+    return bytearray(hkdf_extract(ctx_tag(x), prk_sel))
+
+
+def site_prk(prk_sel, ctx=None):
+    """
+    The PRK every site output derives from: a copy of PRK_sel without a ctx,
+    PRK_site with one. `ctx` must already be canonical (canon.ctx). X is
+    zeroed before this returns.
+    """
+    if ctx is None:
+        return bytearray(prk_sel)
+    x = stretch_ctx(ctx, ctx_salt(prk_sel))
+    try:
+        return extract_ctx(prk_sel, x)
+    finally:
+        wipe(x)
+
+
 # --- §4: expansion -----------------------------------------------------------
 
 def info(purpose, site="", login="", counter=0, extra=b""):
@@ -237,13 +311,17 @@ def password(prk, site, login="", counter=1, length=18, classes=15):
 
 # --- other outputs -----------------------------------------------------------
 
-def fingerprint(prk_none):
+def fingerprint(prk):
     """
     24 bits as four consonant-vowel syllables, e.g. 'kode-nafi'. Shown on every
     derivation and stored nowhere: it lets a person notice a typo without
     leaving anything on disk that a guess could be tested against.
+
+    Over PRK["none"] it is the root fingerprint; over PRK["keyfile"] or
+    PRK_site, the fingerprint of the root as combined so far (ADR-0014 §2.1),
+    never of a keyfile or a ctx alone.
     """
-    raw = int.from_bytes(okm(prk_none, "fingerprint", 3), "big")
+    raw = int.from_bytes(okm(prk, "fingerprint", 3), "big")
     syllables = []
     for shift in (18, 12, 6, 0):
         group = (raw >> shift) & 0x3F
@@ -268,14 +346,18 @@ class Session:
     The derivation tier for one run: holds K0-derived keys in memory only.
 
     `prk_none` is the local key (fingerprint, recovery wrap, keyfile wrap);
-    `prk` is the key every site output derives from, which differs from
-    `prk_none` only when a keyfile factor is in use.
+    `prk` is the key every site output derives from. It differs from
+    `prk_none` when a keyfile factor is in use, a ctx, or both: the keyfile
+    first, then the ctx (ADR-0014 §2.1). A keyfile given after the ctx is an
+    error, never a derivation in the wrong order.
     """
 
     def __init__(self, k0, user_id):
         self.user_id = user_id
         self._k0 = k0
         self.prk_none = extract(k0)
+        self._prk_keyfile = None
+        self._has_ctx = False
         self.prk = self.prk_none
 
     @classmethod
@@ -284,11 +366,44 @@ class Session:
         return cls(stretch(canon.master(master), canon.boost(boost), user_id), user_id)
 
     def use_keyfile(self, factor_bytes):
-        self.prk = extract(self._k0, FACTOR_KEYFILE, factor_bytes)
+        if self._has_ctx:
+            raise DerivationError("the keyfile must be given before the ctx, not after it")
+        prk_keyfile = extract(self._k0, FACTOR_KEYFILE, factor_bytes)
+        if self._prk_keyfile is not None:
+            wipe(self._prk_keyfile)
+        self._prk_keyfile = self.prk = prk_keyfile
+
+    def use_ctx(self, ctx, master, boost):
+        """
+        Applies a container context. `master` and `boost` are the ones this
+        session was opened with: canon.check_ctx refuses a ctx equal to either,
+        and runs before the Argon2id of the ctx.
+        """
+        if self._has_ctx:
+            raise DerivationError("a ctx is already in use in this session")
+        ctx_c = canon.check_ctx(ctx, master, boost)
+        self.prk = site_prk(self.prk, ctx_c)
+        self._has_ctx = True
 
     @property
     def fingerprint(self):
+        """The root fingerprint, over PRK["none"]."""
         return fingerprint(self.prk_none)
+
+    @property
+    def keyfile_fingerprint(self):
+        """Over PRK["keyfile"]; None without a keyfile."""
+        return fingerprint(self._prk_keyfile) if self._prk_keyfile is not None else None
+
+    @property
+    def ctx_fingerprint(self):
+        """Over PRK_site, the keyfile included if there is one; None without a ctx."""
+        return fingerprint(self.prk) if self._has_ctx else None
+
+    def fingerprints(self):
+        """The three of ADR-0014 §2.1, None where the input is absent."""
+        return {"root": self.fingerprint, "keyfile": self.keyfile_fingerprint,
+                "ctx": self.ctx_fingerprint}
 
     def password(self, site, login="", counter=1, length=18, classes=15):
         classes = canon.classes(classes)
@@ -304,6 +419,8 @@ class Session:
     def close(self):
         wipe(self._k0)
         wipe(self.prk_none)
+        if self._prk_keyfile is not None:
+            wipe(self._prk_keyfile)
         wipe(self.prk)
 
     def __enter__(self):
