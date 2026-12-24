@@ -5,8 +5,8 @@
 """
 Generates tests/vectors/v3/*.json from the Python implementation.
 
-Same contract as tools/generate_vectors.py: Python is normative, the files are
-what a port must reproduce, and CI fails if they are stale.
+Python is normative: the files are what a port must reproduce, and CI fails
+if they are stale.
 
     python tools/generate_vectors_v3.py            # rewrite the files
     python tools/generate_vectors_v3.py --check    # fail if any is stale

@@ -39,10 +39,7 @@ jobs:
 
       # Catches a derivation change that was made without regenerating the golden
       # vectors - i.e. a silent compatibility break for every already-deployed
-      # password. See tests/vectors/README.md and ADR-0008.
-      - name: Verify the golden vectors are up to date
-        run: python tools/generate_vectors.py --check
-
+      # password. See tests/vectors/v3/README.md and ADR-0009.
       - name: Verify the v3 golden vectors are up to date
         run: python tools/generate_vectors_v3.py --check
 

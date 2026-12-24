@@ -1,33 +1,21 @@
-# Golden derivation vectors
+# Golden derivation vectors (v2, frozen)
 
-`derivation-v1.json` is the contract every Passweird implementation must satisfy — the Python one
-included. See [ADR-0008](../../docs/adr/0008-kotlin-multiplatform-port.md) for why it exists.
+`derivation-v1.json` pins the v2 derivation of [ADR-0008](../../docs/adr/0008-kotlin-multiplatform-port.md).
+The v3 vectors, the contract of every current implementation, are in [`v3/`](v3/README.md).
 
-Passweird's outputs are pure functions of the user's inputs, so a second implementation is only
-useful if it reproduces the first **bit for bit, permanently**. A password that is "almost right"
-is just a wrong password, discovered when someone is locked out of an account. This file turns
-"we hope they agree" into "CI fails if they don't".
+## Status: kept for the Kotlin core only
 
-## Regenerating
+ADR-0014 §1 retired the v2 engine from Python. Its generator (`tools/generate_vectors.py`) and its
+Python test (`tests/test_vectors.py`) left with it, so this file is **no longer generated nor
+checked by Python**: it is frozen as committed.
 
-```bash
-python tools/generate_vectors.py            # rewrite the file
-python tools/generate_vectors.py --check    # fail if it is stale (used in CI)
-```
+It stays because the Android app still runs on the v2 core: `kotlin/passweird-core`
+(`Derivation.kt`) and `DerivationVectorsTest.kt` read it, and the CI's Kotlin job runs that test.
+It leaves, with that code, in phase A0 of [ADR-0011](../../docs/adr/0011-android-application-for-v3.md), when
+the Kotlin core moves to v3.
 
-**Python is normative.** Every derivation change lands there first, regenerates this file, and
-only then is a port expected to follow.
-
-## Reading a failure
-
-A failure in `tests/test_vectors.py` is never "fix the test". It means a derivation changed. The
-only two valid responses:
-
-1. **Unintentional** — revert the change. Every already-deployed password derived from the old
-   behaviour would otherwise stop reproducing.
-2. **Intentional** — regenerate, and treat the diff as the compatibility break it is. ADR-0004 is
-   the precedent: it altered every HKDF `info` string, and that was a deliberate, documented
-   decision.
+Until then, do not edit it. A Kotlin failure against it means the Kotlin code changed, never the
+file: there is no longer a reference implementation to regenerate it from.
 
 Each case carries its **intermediate** values (`master_hash`, `app_hash`, `raw_hkdf_hex`,
 `compliance_nonce`), so a failing port localizes to a stage instead of only learning that the
