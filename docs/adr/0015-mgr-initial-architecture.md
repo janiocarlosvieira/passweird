@@ -2,8 +2,8 @@
 
 **Status:** Proposed (draft: proposals from the discussion of 2026-11-26; only §9 is decided)
 **Date:** 2026-11-26; revised 2026-12-24, after ADR-0014 was accepted
-**Depends on:** [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md), to be
-accepted first.
+**Depends on:** [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md), accepted
+2026-12-24.
 **Would amend:** ADR-0014 §2.1, on when the `ctx` check runs (§9). On acceptance, ADR-0014 gets
 the header line "Amended by ADR-0015", and nothing else.
 **Would supersede:** [ADR-0013](0013-profiles.md), through the containers of §1 to §4.
@@ -80,6 +80,10 @@ ADR-0010 §6.6 (a panel listing each device's stream); the clear headers of ADR-
   container could use both.
 - If the stored key were K2 itself (§3), the new K2 that revokes a leaked container key would
   also change every password of the container. A separate key, kept under K2, would avoid that.
+- Each input that changes the root has its fingerprint, over the root as combined so far and
+  stored nowhere (ADR-0014 §2.1). passnoid-mgr always shows the root's, shows the keyfile's
+  when a container or profile uses a keyfile, and shows the `ctx`'s when a container has a
+  `ctx`. The knife shows the root's and the `ctx`'s only, since it takes no keyfile.
 - A profile with its own master and boost (ADR-0013 §6.3) is none of the three: it is a second
   root. Either passnoid-mgr holds several roots, or that kind of separation becomes an isolated
   container with a memorised, stretched `ctx`.
@@ -188,9 +192,11 @@ login. The old root stays stored, encrypted, until the migration ends.
 - Both URL sources serve to navigate, never to derive (ADR-0014 §3, rule 2). Apple's file is
   bundled with a release or fetched: the network again.
 - The old root is encrypted under the manifest's key and deleted once the last site is
-  confirmed. Deleting does not erase a snapshot (§8; ADR-0009 §11 says the same of the v2
-  files). After a leak, the inventory's own key must change as well, or the old recovery sheet
-  keeps opening it (ADR-0014 §2.2).
+  confirmed. Deleting does not erase a snapshot (§8). ADR-0009 §11 said the same of the v2
+  files, before ADR-0014 withdrew that section with the v2 migration.
+- After a leak of the root, the DEK must be rotated as well, or the old recovery sheet keeps
+  opening the inventory (ADR-0014 §2.2). ADR-0009 left that rotation out of v3.0; ADR-0014
+  gives it to passnoid-mgr, with the journal and the sheet, and it belongs to this mode.
 
 **Open.** What "confirmed" requires; whether the knife's "new, then old" (ADR-0014 §3, rule 3)
 ends when passnoid-mgr says so; what happens to sites the knife derived and passnoid-mgr never
@@ -266,9 +272,15 @@ output and no vector moves.
 
 ## Order of work, if accepted
 
-Each step its own ADR, each usable alone:
+Each step its own ADR, each usable alone, after ADR-0014's own implementation.
 
-1. ADR-0014's split, with no change of behaviour.
+1. ADR-0014's implementation. It changes behaviour: the knife loses `--pgp`, `--totp`, the v2
+   migration, the journal and `config`. It runs in stages:
+   - **done:** the optional `ctx`, with its vectors (the derivation is frozen at the tag
+     `derivacao-v3-congelada`), and the cleanup: the v2 engine, OpenPGP and the TOTP front end
+     removed;
+   - **next:** the split into two packages, `passnoid` and `passnoid-mgr`, with the renaming;
+   - then the knife's command line.
 2. Rotation mode over today's journal (states, generation label, priorities): flaw 2, without
    containers.
 3. The KeePassXC-Browser protocol, filling on the exact origin.
@@ -286,6 +298,7 @@ Each step its own ADR, each usable alone:
 | 0011 §5 | Nothing that derives is stored | §6, for passnoid-mgr's phone side |
 | 0012 | No stored credential, no browser extension, no background service | §3, §7 |
 | 0013 | Profiles listed without a secret; `journal_id` in clear; the profile as the unit of separation | §1, §4 (it would be superseded) |
+| 0013 §9 | One keyfile pinned to the profile; any other is refused | §2: a container's stored key replaces the profile's keyfile (ADR-0014, R2) |
 | 0014 §2.1 | The knife and passnoid-mgr "must both call it before using a `ctx`" | §9 (it would be amended) |
 
 ## Open questions
@@ -299,7 +312,9 @@ Each step its own ADR, each usable alone:
 6. Size and number of slots, and compaction (§1).
 7. The phone: a read-only receiver of the personal set, as ADR-0011 A2, or a replica that sends
    changes?
-8. The journal's merge inside containers: depends on ADR-0014's question 1.
+8. The journal's merge inside containers. ADR-0014 settled that the journal belongs entirely to
+   passnoid-mgr (its decision 1); what remains is how the merge of ADR-0009 §7 works inside
+   containers and under the master session (§5).
 9. TOTP: derived (no second factor against a leaked root, ADR-0014 §3 rule 5), or stored in a
    container?
 10. Existing SSH keys and passkeys: does passnoid-mgr store them, so that it can replace
