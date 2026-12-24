@@ -23,6 +23,3 @@ changed. Nothing else in its text changes.
 | [0013](0013-profiles.md) | Profiles: several independent installations on one device | Accepted, amended by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md) |
 | [0014](0014-passweird-mgr-split-and-derivation-adjustments.md) | Separating passnoid and passnoid-mgr, and adjustments to the derivation | Accepted |
 | [0015](0015-mgr-initial-architecture.md) | Initial architecture of mgr | Proposed (draft) |
-
-The execution plan for the proposed ADRs is in
-[`../PLANO-DE-ACAO.md`](../PLANO-DE-ACAO.md).
