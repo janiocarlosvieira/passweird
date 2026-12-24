@@ -19,6 +19,8 @@ superseded by a new ADR.
 | [0011](0011-android-application-for-v3.md) | The Android application for v3 (Kotlin) | Accepted |
 | [0012](0012-windows-application.md) | The Windows application | Proposed |
 | [0013](0013-profiles.md) | Profiles: several independent installations on one device | Accepted |
+| [0014](0014-passweird-mgr-split-and-derivation-adjustments.md) | Separating passweird and mgr, and adjustments to the derivation | Proposed |
+| [0015](0015-mgr-initial-architecture.md) | Initial architecture of mgr | Proposed (draft) |
 
 The execution plan for the proposed ADRs is in
 [`../PLANO-DE-ACAO.md`](../PLANO-DE-ACAO.md).
