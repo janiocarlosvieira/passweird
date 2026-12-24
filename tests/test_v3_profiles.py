@@ -11,7 +11,6 @@ import pytest
 from passweird.v3 import app, derive, keys, profiles
 from test_v3_cli import ACCESS, BOOST, MASTER, SECRETS, USER, _files
 from test_v3_cli import cli, devices, fast, ready  # noqa: F401  (fixtures)
-from test_v3_migrate import V2_MASTER, v2_state  # noqa: F401  (fixture)
 from v3_support import load
 
 MASTER2, BOOST2, ACCESS2, USER2 = ("mestra do trabalho", "mesa cadeira janela porta tapete",
@@ -161,7 +160,7 @@ def test_flag_over_environment_over_default(ready, work, cli, monkeypatch):
     ["github.com"], ["github.com", "--no-journal", "--user-id", USER], ["--list"], ["--show", "x.example"],
     ["--new-device-id"], ["--gen-keyfile", "k.pw3f", "--user-id", USER], ["--pin-key-file", "k.pw3f"],
     ["--unpin-key-file"], ["--print-recovery"], ["--recover"], ["--change-access-password"],
-    ["--export-kdbx", "x.kdbx"], ["--migrate-v2"],
+    ["--export-kdbx", "x.kdbx"],
 ])
 def test_unknown_profile_is_an_error_and_creates_nothing(ready, cli, isolated_home, argv, monkeypatch):
     monkeypatch.chdir(isolated_home)
@@ -599,7 +598,6 @@ def test_every_command_that_opens_keys_pw3_runs_the_checks(ready, work, cli, iso
         (["--print-recovery"], SECRETS2), (["--pin-key-file", str(keyfile)], SECRETS2),
         (["--export-kdbx", str(tmp_path / "x.kdbx")], SECRETS2),
         (["--mass-rekey", "--export-kdbx", str(tmp_path / "y.kdbx")], SECRETS2),
-        (["--migrate-v2", "--keep-v2-files"], ["senha mestra antiga", ACCESS2]),
     ]
     for argv, secrets in commands:
         result = cli(WORK + argv, secrets=secrets)
@@ -875,28 +873,6 @@ def test_mass_rekey_failures_leave_the_pin_unchanged(pinned, cli, tmp_path, isol
     assert config_of(isolated_home) == before
     assert not (tmp_path / "a.kdbx").exists() and not (tmp_path / "b.kdbx").exists()
     assert cli(["github.com"], secrets=SECRETS).password == expected(pinned)[0]
-
-
-def test_migrate_v2_on_a_pinned_profile(pinned, v2_state, cli, tmp_path, stretches):
-    pykeepass = pytest.importorskip("pykeepass")
-    secrets = [V2_MASTER, "", MASTER, BOOST, ACCESS, "k", "k"]    # v2 master, v2 temporal secret, v3 tiers, KDBX
-    away = tmp_path / "away.pw3f"
-    shutil.move(pinned, away)
-    del stretches[:]
-    stopped = cli(["--migrate-v2", "--keep-v2-files", "--export-kdbx", str(tmp_path / "m.kdbx")], secrets=secrets)
-    assert stopped.code == 1 and str(pinned) in stopped.err and stretches == []
-    assert "Master password: " not in stopped.asked and not (tmp_path / "m.kdbx").exists()
-    shutil.move(away, pinned)
-    out = tmp_path / "n.kdbx"
-    done = cli(["--migrate-v2", "--keep-v2-files", "--export-kdbx", str(out)], secrets=secrets)
-    assert done.code == 0, done.err
-    exported = pykeepass.PyKeePass(str(out), password="k").find_entries(title="github.com (v3)", first=True)
-    with derive.Session.open(MASTER, BOOST, USER) as session:       # github.com came from v2 at 24, classes 7
-        plain = derive.password(session.prk, "github.com", "", 1, 24, 7)
-        session.use_keyfile(keys.open_keyfile(pinned.read_bytes(), session.prk_none))
-        with_keyfile = derive.password(session.prk, "github.com", "", 1, 24, 7)
-    assert exported.password == with_keyfile != plain
-    assert cli(["github.com"], secrets=SECRETS).password == with_keyfile
 
 
 def test_without_a_pin_mass_rekey_keeps_todays_meaning(ready, cli, tmp_path, isolated_home):

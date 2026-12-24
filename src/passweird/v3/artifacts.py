@@ -2,8 +2,7 @@
 # Licensed under the GNU General Public License v3.0
 """
 Derives the seeds with the v3 purposes and hands them to the format builders
-in passweird.crypto, which are shared with the v2 engine and derive nothing
-themselves. This is the only v3 module that imports a v2 one.
+in passweird.crypto, which derive nothing themselves.
 
 Every seed is bound to (site, login, counter) through the length-prefixed
 info of §4, so no field can be shifted into another and each purpose has its

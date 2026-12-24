@@ -3,8 +3,7 @@
 """
 Implementation of docs/adr/0009. Section numbers in comments refer to that ADR.
 
-The v2 modules (passweird.crypto, passweird.storage) remain to read old files
-during migration. v3 uses them in exactly two places: artifacts.py reuses the
-SSH/TLS/OpenPGP format builders, and migrate.py reads v2 data. No v2
-derivation feeds any v3 output.
+passweird.crypto holds the SSH/TLS/OpenPGP format builders and the prime
+search that artifacts.py uses; it derives nothing. The v2 engine was retired
+by ADR-0014 §1.
 """
