@@ -55,6 +55,29 @@ def test_tls_ed25519_certificate():
     assert artifacts.tls_certificate(PRK, *ARGS)[0] == private
 
 
+def test_certificate_validity_is_anchored_to_utc_midnight():
+    """
+    Validity used to come from datetime.now() at second granularity, so two runs
+    a second apart produced different certificate bytes for the same key; with
+    RSA taking seconds, --rsa would have been only half reproducible.
+
+    The anchor is asserted directly rather than by mocking the clock: patching
+    datetime.datetime globally breaks the isinstance check inside cryptography's
+    CertificateBuilder. Building any certificate also covers datetime.UTC, which
+    does not exist before Python 3.11 and once crashed this path.
+    """
+    _, certificate = artifacts.tls_certificate(PRK, *ARGS)
+    assert artifacts.tls_certificate(PRK, *ARGS)[1] == certificate
+    cert = x509.load_pem_x509_certificate(certificate.encode())
+    # cryptography >= 42 deprecates not_valid_before in favour of the _utc variants;
+    # the dependency declares a floor, not a ceiling, so read whichever exists.
+    before = getattr(cert, "not_valid_before_utc", None) or cert.not_valid_before
+    after = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after
+    assert (before.hour, before.minute, before.second, before.microsecond) == (0, 0, 0, 0)
+    assert (after.hour, after.minute, after.second, after.microsecond) == (0, 0, 0, 0)
+    assert (after - before).days == 366  # now-1d .. now+365d
+
+
 def test_no_purpose_shares_bytes_with_another():
     """The serial is published; it must tell nothing about any private seed."""
     values = [bytes.fromhex(c["expected_hex"]) for c in VECTORS["purposes"]]
