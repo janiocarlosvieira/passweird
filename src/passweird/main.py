@@ -62,7 +62,6 @@ def build_parser():
     derivation.add_argument("--user-id", help="user id (salt); needed only without a configuration")
     derivation.add_argument("--key-file", metavar="PATH",
                             help="keyfile to use as a second factor (with --init or --join: pin it to the profile)")
-    derivation.add_argument("--totp", action="store_true", help="derive a TOTP secret for the site instead")
     derivation.add_argument("--ssh", action="store_true", help="derive an Ed25519 SSH key pair instead")
     derivation.add_argument("--ssl", action="store_true", help="derive a self-signed TLS certificate (Ed25519) instead")
     derivation.add_argument("--rsa", type=int, default=None, metavar="BITS",

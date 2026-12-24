@@ -259,13 +259,6 @@ def test_paranoid_mode_hides_the_site(ready, cli):
     assert hidden.password == shown and "github.com" not in hidden.out
 
 
-def test_totp(ready, cli):
-    result = cli(["github.com", "--totp"], secrets=SECRETS)
-    secret = result.value("TOTP secret (Base32):")
-    assert re.fullmatch(r"[A-Z2-7]{32}", secret) and "Password:" not in result.out
-    assert cli(["github.com", "--totp"], secrets=SECRETS).value("TOTP secret (Base32):") == secret
-
-
 def test_secrets_stdin(ready, cli):
     interactive = cli(["github.com"], secrets=SECRETS)
     piped = cli(["github.com", "--secrets-stdin"], stdin="\n".join(SECRETS) + "\n")

@@ -306,7 +306,6 @@ def _exercise(cli, prefix, secrets, tmp_path):
     steps = [
         (["github.com"], [master, boost, access]),
         (["github.com", "--bump"], [master, boost, access]),
-        (["github.com", "--totp"], [master, boost, access]),
         (["github.com", "--no-journal"], [master, boost]),
         (["--edit", "github.com", "--notes", "pessoal"], [access]),
         (["--list"], [access]), (["--show", "github.com"], [access]), (["--history"], [access]),
@@ -589,7 +588,7 @@ def test_every_command_that_opens_keys_pw3_runs_the_checks(ready, work, cli, iso
                   base(isolated_home) / "journal" if where == "default's journal" else isolated_home)
     before = snapshot(base(isolated_home), skip=base(isolated_home) / "profiles")
     commands = [
-        (["github.com"], SECRETS2), (["github.com", "--totp"], SECRETS2),
+        (["github.com"], SECRETS2),
         (["--list"], [ACCESS2]), (["--show", "github.com"], [ACCESS2]), (["--history"], [ACCESS2]),
         (["--edit", "github.com", "--notes", "x"], [ACCESS2]), (["--resolve", "github.com"], [ACCESS2]),
         (["--delete", "github.com"], [ACCESS2]), (["--import-list", str(sites)], [ACCESS2]),
@@ -634,7 +633,7 @@ def expected(path=None, site="github.com", master=MASTER, boost=BOOST, user=USER
     with derive.Session.open(master, boost, user) as session:
         if path is not None:
             session.use_keyfile(keys.open_keyfile(path.read_bytes(), session.prk_none))
-        return session.password(site), session.totp_secret(site)
+        return session.password(site)
 
 
 def test_pin_records_path_and_hash(pinned, isolated_home):
@@ -650,11 +649,10 @@ def test_pin_asks_master_boost_and_opens_the_registry(keyfile, cli):
 
 
 def test_a_pinned_profile_derives_with_its_keyfile(pinned, cli):
-    password, totp = expected(pinned)
-    assert password != expected()[0]
+    password = expected(pinned)
+    assert password != expected()
     assert cli(["github.com"], secrets=SECRETS).password == password
     assert cli(["github.com", "--no-journal"], secrets=[MASTER, BOOST]).password == password
-    assert cli(["github.com", "--totp"], secrets=SECRETS).value("TOTP secret (Base32):") == totp
 
 
 def test_a_missing_or_different_keyfile_stops_before_argon2(pinned, cli, tmp_path, stretches):
@@ -676,10 +674,10 @@ def test_a_missing_or_different_keyfile_stops_before_argon2(pinned, cli, tmp_pat
         assert result.code == 1 and str(pinned) in result.err and result.asked == [], argv
     assert stretches == []
     shutil.copy(stashed, pinned)
-    assert cli(["github.com"], secrets=SECRETS).password == expected(stashed)[0]
+    assert cli(["github.com"], secrets=SECRETS).password == expected(stashed)
 
 
-@pytest.mark.parametrize("flags", [["--totp"], ["--ssl"], ["--rsa", "2048"], ["--bump"]])
+@pytest.mark.parametrize("flags", [["--ssh"], ["--ssl"], ["--rsa", "2048"], ["--bump"]])
 def test_a_missing_keyfile_stops_key_material_and_rotation_before_argon2(pinned, cli, tmp_path, stretches, flags):
     shutil.move(pinned, tmp_path / "away.pw3f")
     del stretches[:]
@@ -720,7 +718,7 @@ def test_key_file_flag_on_a_pinned_profile(pinned, cli, tmp_path, stretches):
     copy = tmp_path / "copy.pw3f"
     shutil.copy(pinned, copy)
     pinned.unlink()                                     # the copy stands in for a lost original
-    assert cli(["github.com", "--key-file", str(copy)], secrets=SECRETS).password == expected(copy)[0]
+    assert cli(["github.com", "--key-file", str(copy)], secrets=SECRETS).password == expected(copy)
 
 
 def test_pinning_a_registry_with_entries_needs_force(keyfile, cli, isolated_home):
@@ -741,10 +739,10 @@ def test_repinning_another_keyfile_needs_force_when_the_registry_has_entries(pin
     refused = cli(["--pin-key-file", str(other)], secrets=SECRETS)
     assert refused.code == 1 and "--force" in refused.err
     assert config_of(isolated_home) == before
-    assert cli(["github.com"], secrets=SECRETS).password == expected(pinned)[0]
+    assert cli(["github.com"], secrets=SECRETS).password == expected(pinned)
     assert cli(["--pin-key-file", str(other), "--force"], secrets=SECRETS).code == 0
     assert config_of(isolated_home)["key_file"] == str(other)
-    assert cli(["github.com"], secrets=SECRETS).password == expected(other)[0]
+    assert cli(["github.com"], secrets=SECRETS).password == expected(other)
 
 
 def test_deleted_entries_count_for_force_too(keyfile, cli, isolated_home):
@@ -790,7 +788,7 @@ def test_a_copy_with_the_pinned_hash_moves_the_pin_without_secrets(pinned, cli, 
     result = cli(["--pin-key-file", str(moved)])
     assert result.code == 0 and result.asked == [] and str(moved) in result.out
     assert config_of(isolated_home)["key_file"] == str(moved)
-    assert cli(["github.com"], secrets=SECRETS).password == expected(moved)[0]
+    assert cli(["github.com"], secrets=SECRETS).password == expected(moved)
 
 
 def test_unpin(pinned, cli, isolated_home):
@@ -798,7 +796,7 @@ def test_unpin(pinned, cli, isolated_home):
     assert result.code == 0 and result.asked == [] and "WARNING" in result.out
     config = config_of(isolated_home)
     assert "key_file" not in config and "key_file_sha256" not in config
-    assert cli(["github.com"], secrets=SECRETS).password == expected()[0]
+    assert cli(["github.com"], secrets=SECRETS).password == expected()
     again = cli(["--unpin-key-file"])
     assert again.code == 0 and "no keyfile" in again.out.lower()
 
@@ -826,8 +824,8 @@ def test_mass_rekey_drop_key_file(pinned, cli, tmp_path, isolated_home):
     result = cli(["--mass-rekey", "--export-kdbx", str(out), "--drop-key-file"], secrets=REKEY)
     assert result.code == 0, result.err
     database = pykeepass.PyKeePass(str(out), password="k")
-    assert database.find_entries(title="github.com (old)", first=True).password == expected(pinned)[0]
-    new = expected(master=NEW_MASTER, boost=NEW_BOOST)[0]
+    assert database.find_entries(title="github.com (old)", first=True).password == expected(pinned)
+    new = expected(master=NEW_MASTER, boost=NEW_BOOST)
     assert database.find_entries(title="github.com (new)", first=True).password == new
     assert "key_file" not in config_of(isolated_home)
     assert cli(["github.com"], secrets=[NEW_MASTER, NEW_BOOST, ACCESS]).password == new
@@ -844,7 +842,7 @@ def test_mass_rekey_new_key_file_becomes_the_pin(pinned, cli, tmp_path, isolated
     config = config_of(isolated_home)
     assert config["key_file"] == str(new_keyfile)
     assert config["key_file_sha256"] == hashlib.sha256(new_keyfile.read_bytes()).hexdigest()
-    new = expected(new_keyfile, master=NEW_MASTER, boost=NEW_BOOST)[0]
+    new = expected(new_keyfile, master=NEW_MASTER, boost=NEW_BOOST)
     assert pykeepass.PyKeePass(str(out), password="k").find_entries(
         title="github.com (new)", first=True).password == new
     assert cli(["github.com"], secrets=[NEW_MASTER, NEW_BOOST, ACCESS]).password == new
@@ -872,7 +870,7 @@ def test_mass_rekey_failures_leave_the_pin_unchanged(pinned, cli, tmp_path, isol
     assert target_exists.code == 1 and "refusing to overwrite" in target_exists.err
     assert config_of(isolated_home) == before
     assert not (tmp_path / "a.kdbx").exists() and not (tmp_path / "b.kdbx").exists()
-    assert cli(["github.com"], secrets=SECRETS).password == expected(pinned)[0]
+    assert cli(["github.com"], secrets=SECRETS).password == expected(pinned)
 
 
 def test_without_a_pin_mass_rekey_keeps_todays_meaning(ready, cli, tmp_path, isolated_home):
@@ -901,7 +899,7 @@ def test_init_with_key_file_pins_at_creation(fast, cli, tmp_path, isolated_home)
     config = config_of(isolated_home)
     assert config["key_file"] == str(keyfile)
     assert config["key_file_sha256"] == hashlib.sha256(keyfile.read_bytes()).hexdigest()
-    assert cli(["github.com"], secrets=SECRETS).password == expected(keyfile)[0]
+    assert cli(["github.com"], secrets=SECRETS).password == expected(keyfile)
 
 
 def test_init_refuses_a_bad_key_file_and_writes_nothing(fast, cli, tmp_path, isolated_home, stretches):

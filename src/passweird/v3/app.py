@@ -712,7 +712,7 @@ def cmd_generate(args, prompter, profile):
         except canon.CanonicalError as exc:
             raise CliError(str(exc)) from None
 
-        artifact = args.totp or args.ssh or args.ssl or args.rsa is not None
+        artifact = args.ssh or args.ssl or args.rsa is not None
         if artifact and args.bump:
             raise CliError("--bump rotates a password; for key material use -C N")
 
@@ -749,8 +749,6 @@ def cmd_generate(args, prompter, profile):
 
 
 def _show_artifact(args, session, site, login, counter):
-    if args.totp:
-        return _show_totp(session, site, login, counter)
     if args.ssh:
         private, public = artifacts.ssh_keypair(session.prk, site, login, counter)
         say("[SSH public key]")
@@ -768,19 +766,6 @@ def _show_artifact(args, session, site, login, counter):
     say(certificate)
     say("[Private key (PEM)]")
     say(private)
-
-
-def _show_totp(session, site, login, counter):
-    secret = derive.totp_secret(session.prk, site, login, counter)
-    say(f"TOTP secret (Base32): {secret}")
-    try:
-        import pyotp
-    except ImportError:
-        say("(install 'passweird[totp]' to also get the otpauth URI and the current code)")
-        return
-    totp = pyotp.TOTP(secret)
-    say(f"otpauth URI: {totp.provisioning_uri(name=login or site, issuer_name=site)}")
-    say(f"Current code: {totp.now()}")
 
 
 def _resolve_entry(book, raw_site, raw_login, include_deleted=False):
