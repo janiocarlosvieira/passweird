@@ -5,12 +5,12 @@ recomputes the same password every time it is given the same ingredients. Nothin
 generate a password; if you remember your secrets you can rebuild every one of them on any
 machine.
 
-The same derivation produces **SSH** keys, **TLS** certificates (Ed25519 or RSA), **TOTP**
-secrets and **OpenPGP** key pairs.
+The same derivation produces **SSH** keys and **TLS** certificates (Ed25519 or RSA).
 
 This is the **v3** engine, specified in
-[ADR-0009](docs/adr/0009-v3-key-stretching-and-derivation.md). It is a compatibility break: no
-v2 password reproduces under v3. See [Migrating from v2](#migrating-from-v2).
+[ADR-0009](docs/adr/0009-v3-key-stretching-and-derivation.md) and adjusted by
+[ADR-0014](docs/adr/0014-passweird-mgr-split-and-derivation-adjustments.md). It is a
+compatibility break: no v2 password reproduces under v3. See [Coming from v2](#coming-from-v2).
 
 ## What you remember, and what each thing opens
 
@@ -31,8 +31,6 @@ v2 password reproduces under v3. See [Migrating from v2](#migrating-from-v2).
 ## Requirements
 
 - Python 3.10+
-- The `gpg` (GnuPG) binary, only for `--pgp`. On Windows install
-  [Gpg4win](https://gpg4win.org/) separately.
 
 ## Installation
 
@@ -46,8 +44,6 @@ Optional extras:
 ```bash
 pipx install "passweird[kdbx]"    # --export-kdbx (KeePass database)
 pipx install "passweird[qr]"      # QR code of the recovery text
-pipx install "passweird[totp]"    # otpauth URI and current code for --totp
-pipx install "passweird[pgp]"     # --pgp (still requires the gpg binary)
 pipx install "passweird[all]"
 ```
 
@@ -119,7 +115,7 @@ printed before the password. Non-ASCII host names are rejected: enter the `xn--`
 | `--force` | Use the flags given even if the journal entry differs, and record them |
 | `--no-journal` | Stateless run: reads and writes nothing (add `--user-id` if not initialised) |
 | `--key-file PATH` | Keyfile as a second factor (see `--gen-keyfile`) |
-| `--totp`, `--ssh`, `--ssl`, `--rsa BITS`, `--pgp` | Derive that kind of material instead of a password |
+| `--ssh`, `--ssl`, `--rsa BITS` | Derive that kind of material instead of a password |
 
 When the journal has an entry for a site, its counter, length and classes are used; flags that
 differ are an error unless `--force`.
@@ -169,7 +165,7 @@ the export, and delete it afterwards.
   Argon2id over 256 MiB; a high-end GPU manages on the order of 100 per second, against about
   10¹⁰ for the v2 scheme. A 5-word boost alone puts the search out of reach
   ([ADR-0009 §10](docs/adr/0009-v3-key-stretching-and-derivation.md)).
-- **Published public keys** (`--ssh`, `--ssl`, `--rsa`, `--pgp`) are the same kind of oracle.
+- **Published public keys** (`--ssh`, `--ssl`, `--rsa`) are the same kind of oracle.
 - **The synced journal** is an oracle for the access password only. The recovery text is an
   oracle for master + boost, which is why it is kept off disk by default.
 - **Not protected against:** a compromised machine or keylogger, phishing (nothing ties the
@@ -179,18 +175,13 @@ the export, and delete it afterwards.
 Let the tool draw the boost. A phrase you invent is far weaker than it looks, and its strength
 cannot be measured; five random words are 64.6 bits whatever the attacker knows about the method.
 
-## Migrating from v2
+## Coming from v2
 
-```bash
-passweird --init
-passweird --migrate-v2                              # site list and settings
-passweird --migrate-v2 --export-kdbx pairs.kdbx     # also old → new password per site
-passweird --v2-show CONTEXT                         # read-only: one v2 password
-```
-
-The v2 site list (`hosts.enc`) is imported; lengths and character classes are recovered from the
-v2 log where a record matches. Entries without a canonical v3 name are listed, not guessed. The
-v2 files are deleted only if you confirm. v2 passwords made with `--fido2` cannot be reproduced.
+The v2 engine, and with it `--migrate-v2` and `--v2-show`, was retired by
+[ADR-0014](docs/adr/0014-passweird-mgr-split-and-derivation-adjustments.md): this version neither
+reads v2 files nor computes v2 passwords. To carry a v2 site list over, run `--migrate-v2` from
+the tag `derivacao-v3-congelada`, whose v3 derivation and journal are the ones of this version,
+then continue with this one.
 
 If the v2 master password was ever registered with `--register-master`, or its summary line was
 shown or logged, treat it as exposed and **do not reuse it** as the v3 master.
@@ -199,15 +190,20 @@ Removed in v3: `-T` and temporal-secret files (replaced by the boost and the cou
 `--register-master`, `--master-pass`/`--master-file`, the plaintext log, CSV export, FIDO2 as a
 derivation factor, `--recoverable` keyfiles, change mode (`-c`) and batch mode (`-f`).
 
+Removed by ADR-0014: `--pgp` and `--totp`. The library still reserves and computes their
+purposes, so the same secrets give the same OpenPGP seed and TOTP secret if a front end brings
+them back. The journal's `--second-factor` field, a note on where a site's TOTP lives, stays.
+
 ## Code layout
 
 - `passweird/v3/` — the v3 engine: `canon` (input canonical form), `derive` (Argon2id, HKDF,
-  sampling), `keys` and `journal` (key hierarchy, per-device streams, merge), `kdbx`,
-  `artifacts` (SSH/TLS/OpenPGP), `migrate`, `app` (what the CLI does).
+  sampling, the optional ctx), `keys` and `journal` (key hierarchy, per-device streams, merge),
+  `kdbx`, `artifacts` (SSH/TLS), `app` (what the CLI does).
 - `passweird/main.py` — argument parsing.
-- `passweird/crypto.py`, `passweird/storage.py` — the v2 engine, kept to read old data and for
-  the shared key-format builders.
-- `kotlin/` — the Android/desktop app, **still on the v2 engine**; porting it to v3 is pending.
+- `passweird/crypto.py` — the SSH/TLS/RSA format builders and the prime search; derives nothing.
+- `kotlin/` — the Android/desktop app, **still on the v2 engine**; porting it to v3 is phase A0
+  of [ADR-0011](docs/adr/0011-android-application-for-v3.md). Its vectors,
+  `tests/vectors/derivation-v1.json`, stay until then.
 
 The command line is currently English only; the v2 translations have not been carried over yet.
 
@@ -219,14 +215,13 @@ pytest tests/ -v
 python tools/generate_vectors_v3.py --check
 ```
 
-- `tests/test_v3_canon.py`, `test_v3_derive.py`, `test_v3_journal.py` — the v3 golden vectors in
-  `tests/vectors/v3/`, plus checks that do not come from this code: Argon2id against a second
-  implementation and the RFC 9106 vector, HKDF against Wycheproof, a chi-square test of the
-  sampler.
-- `tests/test_v3_cli.py`, `test_v3_migrate.py`, `test_v3_kdbx.py`, `test_v3_artifacts.py`,
-  `test_v3_wordlist.py` — the command line end to end, migration, export, key material.
-- `tests/test_crypto.py`, `test_storage.py`, `test_regressions.py`, `test_vectors.py` — the v2
-  engine.
+- `tests/test_v3_canon.py`, `test_v3_derive.py`, `test_v3_journal.py`, `test_v3_ctx.py` — the
+  v3 golden vectors in `tests/vectors/v3/`, plus checks that do not come from this code:
+  Argon2id against a second implementation and the RFC 9106 vector, HKDF against Wycheproof, a
+  chi-square test of the sampler.
+- `tests/test_v3_cli.py`, `test_v3_profiles.py`, `test_v3_kdbx.py`, `test_v3_artifacts.py`,
+  `test_v3_wordlist.py` — the command line end to end, profiles, export, key material.
+- `tests/test_crypto.py` — the prime search behind the RSA keys.
 
 The tests never touch the real `~/.passweird`: `conftest.py` redirects the home directory to a
 temporary one for every test.
