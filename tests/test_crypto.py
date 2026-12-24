@@ -1,3 +1,4 @@
+import hashlib
 import os
 from passweird import crypto
 
@@ -363,21 +364,25 @@ def test_miller_rabin_bases_are_deterministic_and_in_range():
     assert crypto._miller_rabin_bases(n - 2, 8) != first
 
 
-def test_derive_prime_is_deterministic_and_sized():
-    prk = crypto.modified_hash("master").encode()
-    first = crypto._derive_prime(prk, b"label", 256)
-    assert first == crypto._derive_prime(prk, b"label", 256)
+def _candidates(label, bits):
+    """A deterministic candidate source of bits // 8 bytes per counter, standing in
+    for the HKDF stream of the v3 purposes (artifacts.rsa_private_key)."""
+    return lambda counter: hashlib.sha512(label + counter.to_bytes(4, "big")).digest()[: bits // 8]
+
+
+def test_derive_prime_from_candidates_is_deterministic_and_sized():
+    first = crypto.derive_prime_from_candidates(_candidates(b"label", 256), 256)
+    assert first == crypto.derive_prime_from_candidates(_candidates(b"label", 256), 256)
     assert first.bit_length() == 256
     assert crypto._is_probable_prime(first)
-    assert crypto._derive_prime(prk, b"other-label", 256) != first
+    assert crypto.derive_prime_from_candidates(_candidates(b"other-label", 256), 256) != first
 
 
-def test_derive_prime_honours_avoid_distance():
-    prk = crypto.modified_hash("master").encode()
-    p = crypto._derive_prime(prk, b"label", 256)
-    # Asking for a prime that must stay far from p, using the same label: the
+def test_derive_prime_from_candidates_honours_avoid_distance():
+    p = crypto.derive_prime_from_candidates(_candidates(b"label", 256), 256)
+    # Asking for a prime that must stay far from p, from the same source: the
     # rejection loop has to walk past the candidate it would otherwise return.
-    q = crypto._derive_prime(prk, b"label", 256, avoid=p)
+    q = crypto.derive_prime_from_candidates(_candidates(b"label", 256), 256, avoid=p)
     assert q != p
     assert abs(q - p) >= 2 ** (256 - 100)
 
