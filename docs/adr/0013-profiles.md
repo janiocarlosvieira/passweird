@@ -7,6 +7,10 @@
 **Touches:** [ADR-0010](0010-linux-desktop-application.md) (§3 lock, §6.1 first run),
 [ADR-0011](0011-android-application-for-v3.md) (§4, §6, §7) and
 [ADR-0012](0012-windows-application.md) (§1, §4 local state).
+**Amended by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md):** profiles
+belong to passnoid-mgr; at most one keyfile per derivation, and a container's stored key
+replaces the profile's; paths and `PASSWEIRD_PROFILE` renamed to Passnoid, without migration;
+`--migrate-v2` and `--v2-show` withdrawn.
 
 ## Context
 

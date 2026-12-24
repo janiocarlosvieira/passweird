@@ -2,6 +2,9 @@
 
 **Status:** Proposed
 **Date:** 2026-08-03
+**Superseded by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md)** (v2 engine
+retired): it plans batch processing over the v2 export formats of `storage.py`; passnoid-mgr
+exports KDBX only.
 
 ## Context
 

@@ -4,6 +4,9 @@
 **Date:** 2026-11-16
 **Builds on:** [ADR-0009](0009-v3-key-stretching-and-derivation.md). Nothing in ADR-0009 changes.
 **Touches:** [ADR-0008](0008-kotlin-multiplatform-port.md) (the Compose desktop target, see §2).
+**Amended by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md):** an interface
+of passnoid-mgr; §6.1 step 2 has no re-roll button (one boost drawn, or 8 candidates shown at
+once for 5 words or more); paths renamed to Passnoid.
 
 ## Context
 

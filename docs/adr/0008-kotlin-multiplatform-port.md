@@ -2,6 +2,8 @@
 
 **Status:** Proposed
 **Date:** 2026-08-07
+**Superseded by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md)** (v2 engine
+retired): it ports the v2 functions to Kotlin; the port is ADR-0011's, over the v3 core.
 
 ## Context
 

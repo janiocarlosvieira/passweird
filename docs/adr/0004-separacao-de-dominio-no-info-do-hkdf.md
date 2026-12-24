@@ -2,6 +2,9 @@
 
 **Status:** Accepted
 **Date:** 2026-08-03
+**Superseded by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md)** (v2 engine
+retired): it describes v2's `info`, fields joined by `:`; ADR-0009 §2 length-prefixes every
+field.
 
 ## Context
 

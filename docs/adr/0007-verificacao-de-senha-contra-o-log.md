@@ -2,6 +2,8 @@
 
 **Status:** Proposed
 **Date:** 2026-08-03
+**Superseded by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md)** (v2 engine
+retired): it verifies passwords against the v2 log (`--audit`, `storage.find_in_log`).
 
 ## Context
 

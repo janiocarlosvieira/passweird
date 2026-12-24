@@ -1,16 +1,17 @@
 # ADR-0014 — Separating passnoid and passnoid-mgr, and adjustments to the derivation
 
-**Status:** Proposed
-**Date:** 2026-11-26; the author's decisions of 2026-12-24 incorporated (two rounds, listed
-at the end).
+**Status:** Accepted
+**Date:** proposed 2026-11-26; the author's decisions of 2026-12-24 incorporated (three rounds,
+listed at the end, and the adjustments made on acceptance); accepted 2026-12-24.
 **Builds on:** [ADR-0009](0009-v3-key-stretching-and-derivation.md), revision 6.
-**Amends, when accepted:** ADR-0009, ADR-0010, ADR-0011 and ADR-0013, standing alone.
-**Supersedes, when accepted:** ADR-0006 (the v2 engine is retired).
-No text of an accepted ADR is edited: on acceptance each of the five gets one header line,
-"Amended by ADR-0014" or "Superseded by ADR-0014", saying what changed (§4 gives the five
-lines), and nothing else; `docs/adr/README.md` then records that such a line is the only edit
-allowed in an accepted ADR. §5 lists the passages of ADR-0009 that this ADR overrides. No
-output of ADR-0009 changes and no existing vector moves.
+**Amends:** ADR-0009, ADR-0010, ADR-0011 and ADR-0013, standing alone.
+**Supersedes:** ADR-0006 (the v2 engine is retired), and ADR-0004, ADR-0005, ADR-0007 and
+ADR-0008, which describe or plan the v2 engine (§4).
+No text of those ADRs is edited: each of the nine got one header line, "Amended by ADR-0014" or
+"Superseded by ADR-0014", saying what changed (§4 gives the nine lines), and nothing else;
+`docs/adr/README.md` records that such a line is the only edit allowed in an accepted ADR. §5
+lists the passages of ADR-0009 that this ADR overrides. No output of ADR-0009 changes and no
+existing vector moves.
 **Followed by:** [ADR-0015](0015-mgr-initial-architecture.md), a draft that depends on this one.
 
 The project is renamed **Passnoid** (§1). Below, *passnoid* is the stateless core and
@@ -97,6 +98,9 @@ its recovery sheet, synchronisation, full interfaces, the browser plugin and the
 | `v3/journal.py`; `v3/keys.py` (access slot, recovery wrap and recovery sheet); `v3/fileio.py` | passnoid-mgr | entirely, recovery sheet included; the core keeps no state |
 | `v3/profiles.py`, `v3/kdbx.py`, `v3/app.py`, `main.py` | passnoid-mgr | today's CLI behaviour, and its test suite, move with them |
 | `v3/migrate.py`; the v2 engine (`storage.py`, the v2 half of `crypto.py`) | neither | withdrawn with the v2 migration (Names, below) |
+| What `artifacts.py` uses from `crypto.py` for SSH and TLS: `openssh_keypair_from_seed` (and `_ssh_string`), `derive_prime_from_candidates` (and `_is_probable_prime`, `_miller_rabin_bases`), `rsa_key_from_primes`, `self_signed_certificate` | passnoid | stays, with its tests: `test_v3_artifacts.py`, and the primality tests of `test_crypto.py`. The two tests that reach `derive_prime_from_candidates` through the v2 wrapper `_derive_prime` are rewritten against it, so the coverage of `avoid` stays. The OpenPGP helpers (`pgp_packets_from_seed`, `export_pgp_key_armored`) follow the OpenPGP row |
+| `tests/vectors/derivation-v1.json`, its `README.md`, `tools/generate_vectors.py`, `tests/test_vectors.py` | neither | the v2 vectors leave with the v2 engine; so does the Kotlin v2 code that reads them (`Derivation.kt`, `DerivationVectorsTest.kt`), as ADR-0011's A0 already planned |
+| The tests that cover only v2: `test_storage.py`, `test_regressions.py`, `test_v3_migrate.py`, and the rest of `test_crypto.py` (`modified_hash`, `generate_password_hkdf`, the v2 keyfile, SSH, TLS, RSA, TOTP, PGP and FIDO2 paths) | neither | leave with the v2 engine |
 | `tests/vectors/v3/canonical.json`, `derivation.json` | passnoid | unchanged, the reserved purposes included |
 | `tests/vectors/v3/journal.json` | passnoid-mgr | unchanged |
 | `kotlin/passweird-core`, `kotlin/composeApp` | passnoid | the one-screen app is ADR-0011's phase A1 (§3) |
@@ -195,9 +199,14 @@ PRK_site  = HMAC-SHA512(key=C, message=PRK_sel)          # HKDF-Extract(salt=C, 
   one; the two are never combined.
 - **Typed form.** A `ctx` meets the same phone keyboards as the boost, so passnoid specifies its
   text form, with vectors: the boost rule of §1, then UTF-8. The library takes `ctx` as typed
-  and applies that form itself. The knife asks for `ctx` hidden, never from `argv`, and refuses
-  one that, in this form, equals the boost or the master put through the same rule, as `--init`
-  refuses such an access password.
+  and applies that form itself. The knife asks for `ctx` hidden, never from `argv`.
+- **A `ctx` equal to the master or the boost is refused**, compared in the typed form after both
+  are put through the same rule, as `--init` refuses such an access password. The check is a
+  library function, with vectors; the knife and passnoid-mgr must both call it before using a
+  `ctx`, and neither has a check of its own.
+- **Strength.** Recommended: 4 words or more, drawn by the program from the boost list
+  (51.7 bits; the table below). A `ctx` the user made up is accepted but counts zero bits, as a
+  made-up boost does (§2.2), and the tools say so.
 - **One fingerprint for each input that changes the root.** A typo in `ctx`, or the wrong
   keyfile, would otherwise be silent. Each fingerprint is the rendering of §13.2 over
   `OKM(·, "fingerprint", 3)` of the root *as combined so far*, never of the input alone:
@@ -355,8 +364,8 @@ four Argon2id runs, about 3.7 s on the target phone; accepted.
 
 ### 4. Impact on the existing ADRs
 
-No text of an accepted ADR is edited. On acceptance, the four accepted ADRs this one amends,
-and the one it supersedes, each get one header line, given below the table.
+No text of these ADRs is edited. On acceptance, the four ADRs this one amends and the five it
+supersedes each got one header line, given below the table.
 
 | ADR | State | What changes | Conflicts |
 |---|---|---|---|
@@ -366,17 +375,29 @@ and the one it supersedes, each get one header line, given below the table.
 | 0012 | Proposed | An interface of passnoid-mgr; its paths renamed (§1, Names) | The non-goals "no credential under DPAPI" and "no browser extension, no background service", against ADR-0015 |
 | 0013 | Accepted; P1 implemented on `v3` | Superseded by passnoid-mgr's container ADR; `profiles.py`, the keyfile pin and `--list-profiles` become passnoid-mgr code. A profile with a keyfile is out of the knife's reach (§3, rule 1). The paths of §2 and `PASSWEIRD_PROFILE` (§4, §7) are renamed, without migration; `--migrate-v2` and `--v2-show` are withdrawn | §9 pins one keyfile to the profile and refuses another, where a container's stored key replaces it (§2.1). With ADR-0015's deniable slots: `--list-profiles` (the interface must never list containers) and §6.1, which reads the `journal_id` in clear. A profile with its own master and boost (§6.3) has no container type in ADR-0015 yet |
 | 0006 | Accepted (implemented) | Superseded: it describes the v2 log (`~/.passweird/passweird.log`, `storage.py`), retired with the v2 engine (§1, Names) | ADR-0009's header already lists "the log format of ADR-0006" among what it supersedes, though ADR-0006 still reads Accepted |
-| 0003 | Accepted, risk accepted | Unchanged; a new generation replaces every published key (§2.2) | – |
-| 0008 | Proposed | Already narrowed by ADR-0011 | – |
+| 0004 | Accepted | Superseded: it describes v2's `info`, fields joined by `:`, which no code uses once the v2 engine is retired; its rule lives on in ADR-0009 §2, where every field is length-prefixed | ADR-0009's header already lists "the `info` layout of ADR-0004" among what it supersedes |
+| 0005 | Proposed | Superseded: it plans batch processing over the seven v2 export formats of `storage.py`; passnoid-mgr exports KDBX only | – |
+| 0007 | Proposed | Superseded: it verifies passwords against the v2 log (`--audit`, `storage.find_in_log`) | ADR-0009's header already lists "the proposal in ADR-0007" among what it supersedes |
+| 0008 | Proposed | Superseded: it ports the v2 functions of `crypto.py` to Kotlin; the port is ADR-0011's, over the v3 core, and ADR-0010 and ADR-0011 had already narrowed it | – |
+| 0001, 0002 | Accepted | Unchanged: their v2 labels and `--rsa` go, but the decision holds in v3, whose `tls-rsa-p` and `tls-rsa-q` primes are assembled and sampled the same way (`derive_prime_from_candidates`, `rsa_key_from_primes`) | – |
+| 0003 | Accepted, risk accepted | Unchanged, still in force: a published public key remains an offline oracle (§3, rule 5), and a new generation replaces every published key (§2.2). ADR-0009 already superseded its acceptance of the fast hash | – |
 
-**Header lines added on acceptance**, each the only edit to its ADR:
+**Header lines added on acceptance**, each the only edit to its ADR, with a link to this one:
 
+- **ADR-0004:** "Superseded by ADR-0014 (v2 engine retired): it describes v2's `info`, fields
+  joined by `:`; ADR-0009 §2 length-prefixes every field."
+- **ADR-0005:** "Superseded by ADR-0014 (v2 engine retired): it plans batch processing over the
+  v2 export formats of `storage.py`; passnoid-mgr exports KDBX only."
 - **ADR-0006:** "Superseded by ADR-0014 (v2 engine retired)."
-
-- **ADR-0009:** "Amended by ADR-0014: an optional `ctx` per container (§2.1); a generation is a
-  new boost, with an optional choice among 8 (§2.2); the rules of the knife (§3); the journal,
-  the recovery sheet and `config` belong to passnoid-mgr; the v2 migration (§11) is withdrawn;
-  local paths renamed to Passnoid. The protocol constants do not change."
+- **ADR-0007:** "Superseded by ADR-0014 (v2 engine retired): it verifies passwords against the
+  v2 log (`--audit`, `storage.find_in_log`)."
+- **ADR-0008:** "Superseded by ADR-0014 (v2 engine retired): it ports the v2 functions to
+  Kotlin; the port is ADR-0011's, over the v3 core."
+- **ADR-0009:** "Amended by ADR-0014: an optional `ctx` per container (its §2.1); a
+  generation is a new boost, with an optional choice among 8 (its §2.2); the rules of the knife
+  (its §3); the journal, the recovery sheet and `config` belong to passnoid-mgr; the v2
+  migration (§11) is withdrawn; local paths renamed to Passnoid. The protocol constants do not
+  change."
 - **ADR-0010:** "Amended by ADR-0014: an interface of passnoid-mgr; §6.1 step 2 has no re-roll
   button (one boost drawn, or 8 candidates shown at once for 5 words or more); paths renamed to
   Passnoid."
@@ -413,7 +434,7 @@ those of revision 6.
 | Test vectors | 636–651 | `ctx.json`; the existing files untouched |
 | Consequences | 653–673 | The rules of the knife (§3); one Argon2id per container with a `ctx` |
 
-## Test vectors, once accepted
+## Test vectors, to be written
 
 A new `tests/vectors/v3/ctx.json`, with the discipline of `derivation.json`:
 
@@ -422,8 +443,8 @@ A new `tests/vectors/v3/ctx.json`, with the discipline of `derivation.json`:
 - every site purpose under `PRK_site`; a keyfile and a `ctx` together;
 - the three fingerprints of §2.1: over `PRK["keyfile"]`, over `PRK_site` without a keyfile, and
   over `PRK_site` with one;
-- the typed form of `ctx`, accept and reject, including one equal to the boost and one equal to
-  the master;
+- the typed form of `ctx`, and the library's check, accept and reject, including one equal to
+  the boost and one equal to the master after the same rule;
 - as tests: with `ctx` absent, the new entry point reproduces every case of `derivation.json`;
   with `ctx` present, every site output changes and no local output does.
 
@@ -546,6 +567,17 @@ conflicts reported with them.
 | T4 | ADR-0006 | On acceptance its header gets "Superseded by ADR-0014 (v2 engine retired)". The README's rule allows only an amendment or a supersession line in the header | Header, §4 |
 | T5 | Reserved purposes | Confirmed: every implementation of the library, the Kotlin one included, computes them and passes their vectors | §1 |
 | T6 | ADR-0015 | Changed after this ADR is accepted (as R4) | – |
+
+**On acceptance**: the adjustments the author asked for before the status changed, and the
+ADRs retired with the v2 engine.
+
+| # | Subject | Decision | Where |
+|---|---|---|---|
+| X1 | Strength of `ctx` | Recommended: 4 words or more, drawn by the program from the boost list. A made-up `ctx` is accepted, counts zero bits, and the tools say so | §2.1 |
+| X2 | `ctx` equal to the master or the boost | The check is a library function, with vectors; the knife and passnoid-mgr must both call it | §2.1, test vectors |
+| X3 | v2 tests and vectors | `tests/vectors/derivation-v1.json` and the tests that cover only v2 leave with the v2 engine; what `artifacts.py` uses from `crypto.py` stays, with its tests | §1 |
+| X4 | Rounds | The header counts three rounds of decisions | Header |
+| X5 | ADRs retired with v2 | ADR-0004, ADR-0005, ADR-0007 and ADR-0008 get a "Superseded by ADR-0014" line, each with its reason, as ADR-0006 does. ADR-0003 stays in force; ADR-0001 and ADR-0002 are unchanged | Header, §4 |
 
 ## Open questions
 

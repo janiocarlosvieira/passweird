@@ -2,6 +2,8 @@
 
 **Status:** Accepted (implemented)
 **Date:** 2026-08-03
+**Superseded by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md)** (v2 engine
+retired).
 
 ## Context
 

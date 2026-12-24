@@ -7,6 +7,11 @@
 [ADR-0004](0004-separacao-de-dominio-no-info-do-hkdf.md), the log format of
 [ADR-0006](0006-formato-do-log-e-deteccao-por-registro.md) and the proposal in
 [ADR-0007](0007-verificacao-de-senha-contra-o-log.md).
+**Amended by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md):** an optional
+`ctx` per container (its §2.1); a generation is a new boost, with an optional choice among 8
+(its §2.2); the rules of the knife (its §3); the journal, the recovery sheet and `config`
+belong to passnoid-mgr; the v2 migration (§11) is withdrawn; local paths renamed to Passnoid.
+The protocol constants do not change.
 
 v3 is a **compatibility break**: no v2 output reproduces under v3. v2 stays in the tree as
 read-only code, used only to open old files and to print old passwords during migration.

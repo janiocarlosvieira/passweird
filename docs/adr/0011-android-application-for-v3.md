@@ -6,6 +6,10 @@
 journal) and [ADR-0010](0010-linux-desktop-application.md) (the interaction model).
 **Supersedes:** the scope of [ADR-0008](0008-kotlin-multiplatform-port.md).
 Its method stays: Python is normative and the vectors are the contract.
+**Amended by [ADR-0014](0014-passweird-mgr-split-and-derivation-adjustments.md):** A1 is
+passnoid's one-screen application, without TOTP, with an optional `ctx` and derivation under the
+previous boost; remembering the user id is optional; A2 and A3 belong to passnoid-mgr; the
+module is `passnoid-core`, and the application id is to be defined before the first publication.
 
 ## Context
 
