@@ -1,4 +1,5 @@
 # ADR-0009 §4 - SSH, TLS and OpenPGP material derived with the v3 purposes.
+import math
 import shutil
 
 import pytest
@@ -85,12 +86,50 @@ def test_rsa_key_is_reproducible_and_usable():
     assert artifacts.rsa_private_key(PRK, "example.org", "fulano", 4).private_numbers().p != numbers.p
 
 
+@pytest.fixture(scope="module")
+def rsa_2048():
+    return artifacts.rsa_private_key(PRK, *ARGS, bits=2048)
+
+
 @pytest.mark.slow
-def test_tls_rsa_certificate():
+def test_rsa_key_structure(rsa_2048):
+    numbers = rsa_2048.private_numbers()
+    p, q, d = numbers.p, numbers.q, numbers.d
+    n, e = numbers.public_numbers.n, numbers.public_numbers.e
+    assert e == crypto.RSA_PUBLIC_EXPONENT == 65537
+    assert n == p * q and n.bit_length() == 2048 and p != q
+    assert math.gcd(e, p - 1) == 1 and math.gcd(e, q - 1) == 1
+    # FIPS 186-5 minimum distance, otherwise Fermat factors the modulus.
+    assert abs(p - q) > 2 ** (1024 - 100)
+    assert (d * e) % math.lcm(p - 1, q - 1) == 1
+
+
+@pytest.mark.slow
+def test_rsa_primes_pass_an_independent_primality_test(rsa_2048):
+    """Cross-checks our Miller-Rabin against sympy's Baillie-PSW."""
+    sympy = pytest.importorskip("sympy")
+    numbers = rsa_2048.private_numbers()
+    assert sympy.isprime(numbers.p) and sympy.isprime(numbers.q)
+
+
+@pytest.mark.slow
+def test_rsa_3072():
+    """Covers a half-size that is not 1024 bits."""
+    numbers = artifacts.rsa_private_key(PRK, *ARGS, bits=3072).private_numbers()
+    assert numbers.public_numbers.n.bit_length() == 3072
+    assert numbers.public_numbers.n == numbers.p * numbers.q
+
+
+@pytest.mark.slow
+def test_tls_rsa_certificate(rsa_2048):
     private, certificate = artifacts.tls_certificate(PRK, *ARGS, rsa_bits=2048)
     cert = x509.load_pem_x509_certificate(certificate.encode())
     assert isinstance(cert.public_key(), rsa.RSAPublicKey)
     assert artifacts.tls_certificate(PRK, *ARGS, rsa_bits=2048)[0] == private
+    key = serialization.load_pem_private_key(private.encode(), password=None)
+    assert cert.public_key().public_numbers().n == key.private_numbers().public_numbers.n \
+        == rsa_2048.private_numbers().public_numbers.n
+    assert cert.signature_algorithm_oid._name == "sha256WithRSAEncryption"
 
 
 @pytest.mark.parametrize("bits", [1024, 2047, 2050])
