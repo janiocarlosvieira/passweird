@@ -679,7 +679,7 @@ def test_a_missing_or_different_keyfile_stops_before_argon2(pinned, cli, tmp_pat
     assert cli(["github.com"], secrets=SECRETS).password == expected(stashed)[0]
 
 
-@pytest.mark.parametrize("flags", [["--totp"], ["--ssl"], ["--rsa", "2048"], ["--pgp"], ["--bump"]])
+@pytest.mark.parametrize("flags", [["--totp"], ["--ssl"], ["--rsa", "2048"], ["--bump"]])
 def test_a_missing_keyfile_stops_key_material_and_rotation_before_argon2(pinned, cli, tmp_path, stretches, flags):
     shutil.move(pinned, tmp_path / "away.pw3f")
     del stretches[:]

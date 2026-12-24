@@ -1,6 +1,5 @@
-# ADR-0009 §4 - SSH, TLS and OpenPGP material derived with the v3 purposes.
+# ADR-0009 §4 - SSH and TLS material derived with the v3 purposes.
 import math
-import shutil
 
 import pytest
 from cryptography import x509
@@ -159,19 +158,3 @@ def test_tls_rsa_certificate(rsa_2048):
 def test_bad_rsa_sizes_are_refused(bits):
     with pytest.raises(ValueError):
         artifacts.rsa_private_key(PRK, *ARGS, bits=bits)
-
-
-def test_pgp_packets_are_deterministic_and_dated_in_the_past():
-    packets = artifacts.pgp_packets(PRK, *ARGS)
-    assert packets == artifacts.pgp_packets(PRK, *ARGS)
-    assert packets != artifacts.pgp_packets(PRK, "example.org", "fulano", 4)
-    assert b"Passweird <fulano>" in packets
-    assert b"Passweird <example.org>" in artifacts.pgp_packets(PRK, "example.org")
-
-
-@pytest.mark.skipif(shutil.which("gpg") is None, reason="gpg not installed")
-def test_gpg_imports_the_v3_key():
-    pytest.importorskip("gnupg")
-    public, private, fingerprint = crypto.export_pgp_key_armored(artifacts.pgp_packets(PRK, *ARGS))
-    assert "BEGIN PGP PUBLIC KEY BLOCK" in public and "BEGIN PGP PRIVATE KEY BLOCK" in private
-    assert len(fingerprint) == 40

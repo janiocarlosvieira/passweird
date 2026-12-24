@@ -6,15 +6,15 @@ Pure formatting and prime search for the SSH, TLS and RSA material of
 passweird.v3.artifacts. Nothing here derives anything: every seed, checkint,
 serial and prime candidate comes from the v3 purposes (ADR-0009 §4).
 
-The v2 engine that once lived here was retired by ADR-0014 §1.
+The v2 engine that once lived here was retired by ADR-0014 §1, and the
+OpenPGP builders with --pgp. The pgp-* purposes stay reserved, pinned by
+tests/vectors/v3 (ADR-0014).
 """
 
 import hashlib
 import math
 import datetime
-import os
 import base64
-import struct
 from cryptography.hazmat.primitives.asymmetric import ed25519, rsa
 from cryptography.hazmat.primitives import serialization, hashes
 from cryptography import x509
@@ -254,123 +254,3 @@ def self_signed_certificate(private_key, domain_context, serial_seed, use_rsa=Fa
     cert_pem = cert.public_bytes(serialization.Encoding.PEM).decode('utf-8')
 
     return private_pem, cert_pem
-
-# --- Minimal hand-rolled OpenPGP v4 (RFC 4880 + EdDSA/RFC4880bis) packet builders ---
-# Only the fields required for a valid, importable Ed25519 secret key + self-signed
-# User ID are implemented; formatting/armor correctness is delegated to `gpg` itself
-# (via python-gnupg) once these raw packets are handed off for import/export.
-
-_ED25519_OID = bytes.fromhex("2B06010401DA470F01")  # 1.3.6.1.4.1.11591.15.1
-
-def _pgp_packet(tag, body):
-    """New-format OpenPGP packet header (RFC 4880 4.2.2) + body."""
-    header = bytes([0xC0 | tag])
-    length = len(body)
-    if length < 192:
-        header += bytes([length])
-    elif length < 8384:
-        length -= 192
-        header += bytes([(length >> 8) + 192, length & 0xFF])
-    else:
-        header += bytes([0xFF]) + length.to_bytes(4, "big")
-    return header + body
-
-def _pgp_subpacket(sp_type, body):
-    """Signature subpacket (RFC 4880 5.2.3.1), including its own length prefix."""
-    length = len(body) + 1
-    if length < 192:
-        length_bytes = bytes([length])
-    elif length < 8384:
-        length -= 192
-        length_bytes = bytes([(length >> 8) + 192, length & 0xFF])
-    else:
-        length_bytes = bytes([0xFF]) + length.to_bytes(4, "big")
-    return length_bytes + bytes([sp_type]) + body
-
-def _pgp_mpi(data):
-    """Multi-precision integer encoding (RFC 4880 3.2): 2-byte bit-length + bytes."""
-    data = data.lstrip(b"\x00") or b"\x00"
-    bitlen = (len(data) - 1) * 8 + (data[0].bit_length() if data[0] else 0)
-    return struct.pack(">H", bitlen) + data
-
-# Fixed window for the derived OpenPGP creation timestamp: 2000-01-01 plus up to
-# 20 years. Permanently in the past, and independent of the wall clock so the
-# fingerprint stays stable forever.
-_PGP_CTIME_EPOCH = 946684800   # 2000-01-01T00:00:00Z
-_PGP_CTIME_RANGE = 631152000   # 20 years in seconds
-
-def pgp_packets_from_seed(seed, ctime_bytes, uid):
-    """
-    Assembles the OpenPGP packets for a 32-byte Ed25519 seed and 4 bytes that
-    are mapped into the fixed creation-time window. Pure formatting.
-    """
-    private_key = ed25519.Ed25519PrivateKey.from_private_bytes(seed)
-    public_key = private_key.public_key()
-    pubkey_bytes = public_key.public_bytes(
-        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
-    )
-    creation_time = _PGP_CTIME_EPOCH + (int.from_bytes(ctime_bytes, "big") % _PGP_CTIME_RANGE)
-
-    pubkey_body = (
-        bytes([4]) + creation_time.to_bytes(4, "big") + bytes([22])
-        + bytes([len(_ED25519_OID)]) + _ED25519_OID
-        + _pgp_mpi(b"\x40" + pubkey_bytes)
-    )
-
-    fingerprint = hashlib.sha1(bytes([0x99]) + len(pubkey_body).to_bytes(2, "big") + pubkey_body).digest()
-    key_id = fingerprint[-8:]
-
-    secret_mpi = _pgp_mpi(seed)
-    checksum = sum(secret_mpi) & 0xFFFF
-    secret_key_body = pubkey_body + bytes([0]) + secret_mpi + checksum.to_bytes(2, "big")
-
-    uid_bytes = uid.encode("utf-8")
-
-    hashed_subpackets = _pgp_subpacket(2, creation_time.to_bytes(4, "big")) + _pgp_subpacket(27, bytes([0x03]))
-    unhashed_subpackets = _pgp_subpacket(16, key_id)
-
-    sig_prefix = (
-        bytes([4, 0x13, 22, 8]) + len(hashed_subpackets).to_bytes(2, "big") + hashed_subpackets
-    )
-    trailer = bytes([4, 0xFF]) + len(sig_prefix).to_bytes(4, "big")
-
-    pubkey_preimage = bytes([0x99]) + len(pubkey_body).to_bytes(2, "big") + pubkey_body
-    uid_preimage = bytes([0xB4]) + len(uid_bytes).to_bytes(4, "big") + uid_bytes
-    digest = hashlib.sha256(pubkey_preimage + uid_preimage + sig_prefix + trailer).digest()
-
-    signature_raw = private_key.sign(digest)
-    sig_mpis = _pgp_mpi(signature_raw[:32]) + _pgp_mpi(signature_raw[32:])
-
-    sig_body = (
-        sig_prefix
-        + len(unhashed_subpackets).to_bytes(2, "big") + unhashed_subpackets
-        + digest[:2]
-        + sig_mpis
-    )
-
-    return (
-        _pgp_packet(5, secret_key_body)
-        + _pgp_packet(13, uid_bytes)
-        + _pgp_packet(2, sig_body)
-    )
-
-def export_pgp_key_armored(raw_packets):
-    """
-    Imports the raw packets from pgp_packets_from_seed() into a
-    throwaway GnuPG keyring (via the `gpg` binary through python-gnupg) purely
-    to get ASCII-armored public/private key blocks out, then discards the
-    keyring — mirrors --ssh/--ssl's "print, don't silently mutate system
-    state" behavior. Returns (public_armored, private_armored, fingerprint).
-    """
-    import gnupg
-    import tempfile
-    with tempfile.TemporaryDirectory(prefix="passweird_gpg_") as home:
-        os.chmod(home, 0o700)
-        gpg = gnupg.GPG(gnupghome=home)
-        result = gpg.import_keys(raw_packets)
-        if not result.fingerprints:
-            raise ValueError(f"GPG import failed: {result.stderr}")
-        fpr = result.fingerprints[0]
-        public_armored = gpg.export_keys(fpr)
-        private_armored = gpg.export_keys(fpr, secret=True, passphrase='', expect_passphrase=False)
-        return public_armored, private_armored, fpr

@@ -23,14 +23,6 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install GnuPG (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y gnupg
-
-      # --pgp is exercised only when a gpg binary is on PATH (tests skip
-      # otherwise, see tests/test_cli.py::test_pgp_flag) - no Windows GnuPG
-      # setup here, matching that every install is opt-in via the `pgp` extra.
-
       - name: Install passweird with dev extras
         run: python -m pip install -e ".[dev]"
 

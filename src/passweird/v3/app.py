@@ -712,7 +712,7 @@ def cmd_generate(args, prompter, profile):
         except canon.CanonicalError as exc:
             raise CliError(str(exc)) from None
 
-        artifact = args.totp or args.ssh or args.ssl or args.rsa is not None or args.pgp
+        artifact = args.totp or args.ssh or args.ssl or args.rsa is not None
         if artifact and args.bump:
             raise CliError("--bump rotates a password; for key material use -C N")
 
@@ -758,30 +758,15 @@ def _show_artifact(args, session, site, login, counter):
         say("[SSH private key (OpenSSH)]")
         say(private)
         return
-    if args.ssl or args.rsa is not None:
-        if args.rsa is not None and args.rsa >= 4096:
-            say("Deriving RSA primes, this may take a few seconds...")
-        try:
-            private, certificate = artifacts.tls_certificate(session.prk, site, login, counter, args.rsa)
-        except ValueError as exc:
-            raise CliError(str(exc)) from None
-        say("[Certificate (PEM)]")
-        say(certificate)
-        say("[Private key (PEM)]")
-        say(private)
-        return
-    from .. import crypto
+    if args.rsa is not None and args.rsa >= 4096:
+        say("Deriving RSA primes, this may take a few seconds...")
     try:
-        public, private, fingerprint = crypto.export_pgp_key_armored(
-            artifacts.pgp_packets(session.prk, site, login, counter))
-    except ImportError:
-        raise CliError("--pgp needs the optional dependency: pip install 'passweird[pgp]'") from None
-    except (OSError, ValueError) as exc:
-        raise CliError(f"--pgp needs a working gpg binary: {exc}") from None
-    say(f"[OpenPGP fingerprint] {fingerprint}")
-    say("[OpenPGP public key]")
-    say(public)
-    say("[OpenPGP private key]")
+        private, certificate = artifacts.tls_certificate(session.prk, site, login, counter, args.rsa)
+    except ValueError as exc:
+        raise CliError(str(exc)) from None
+    say("[Certificate (PEM)]")
+    say(certificate)
+    say("[Private key (PEM)]")
     say(private)
 
 

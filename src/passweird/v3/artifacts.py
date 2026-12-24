@@ -1,4 +1,4 @@
-# Passweird v3 - SSH, TLS and OpenPGP key material (ADR-0009 §4)
+# Passweird v3 - SSH and TLS key material (ADR-0009 §4)
 # Licensed under the GNU General Public License v3.0
 """
 Derives the seeds with the v3 purposes and hands them to the format builders
@@ -50,10 +50,4 @@ def tls_certificate(prk, site, login="", counter=1, rsa_bits=None):
     serial = derive.okm(prk, "tls-serial", 19, site, login, counter)
     return crypto.self_signed_certificate(private_key, site, serial, use_rsa=bool(rsa_bits))
 
-
-def pgp_packets(prk, site, login="", counter=1):
-    """Raw OpenPGP packets for crypto.export_pgp_key_armored()."""
-    seed = derive.okm(prk, "pgp-ed25519", 32, site, login, counter)
-    ctime = derive.okm(prk, "pgp-ctime", 4, site, login, counter)
-    return crypto.pgp_packets_from_seed(seed, ctime, f"Passweird <{login or site}>")
 

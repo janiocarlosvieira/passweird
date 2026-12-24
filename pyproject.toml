@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "passweird"
 version = "0.1.0"
-description = "Deterministic, stateless generator for passwords, SSH/SSL/RSA keys, TOTP and PGP identities"
+description = "Deterministic, stateless generator for passwords, SSH/SSL/RSA keys and TOTP secrets"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -27,7 +27,7 @@ classifiers = [
 ]
 
 # cryptography and argon2-cffi are the dependencies every run needs; pyotp,
-# python-gnupg, pykeepass and qrcode are imported lazily inside the functions
+# pykeepass and qrcode are imported lazily inside the functions
 # that need them, so they map onto extras instead of being forced on every user.
 dependencies = [
     "cryptography>=3.4.8",
@@ -38,10 +38,9 @@ dependencies = [
 
 [project.optional-dependencies]
 totp = ["pyotp>=2.10.0"]
-pgp = ["python-gnupg>=0.4.8"]     # still needs the `gpg` binary on PATH - not pip-installable
 kdbx = ["pykeepass>=4.1.0"]       # --export-kdbx (ADR-0009 §6)
 qr = ["qrcode>=7.4"]              # QR code of the recovery text at --init
-all = ["passweird[totp,pgp,kdbx,qr]"]
+all = ["passweird[totp,kdbx,qr]"]
 dev = [
     "pytest>=6.2.5",
     # Test-only floor: cryptography 44 ships an OpenSSL-backed Argon2id, used as
@@ -49,7 +48,6 @@ dev = [
     # those cross-checks skip instead of failing.
     "cryptography>=44",
     "pyotp>=2.10.0",
-    "python-gnupg>=0.4.8",
     "pykeepass>=4.1.0",
     "qrcode>=7.4",
     # Test-only: independent primality check (Baillie-PSW) used to cross-verify

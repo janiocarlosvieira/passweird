@@ -67,7 +67,6 @@ def build_parser():
     derivation.add_argument("--ssl", action="store_true", help="derive a self-signed TLS certificate (Ed25519) instead")
     derivation.add_argument("--rsa", type=int, default=None, metavar="BITS",
                             help="like --ssl with an RSA key of BITS (>= 2048, multiple of 16)")
-    derivation.add_argument("--pgp", action="store_true", help="derive an OpenPGP key pair instead")
 
     setup = parser.add_argument_group("setup")
     setup.add_argument("--gen-boost", nargs="?", type=int, const=5, default=None, metavar="N",
